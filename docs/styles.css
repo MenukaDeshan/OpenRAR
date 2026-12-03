@@ -225,11 +225,11 @@ code {
 
 /* Hero */
 .hero {
-  padding: 56px 0 48px;
+  padding: 40px 0 48px;
 }
 
 .hero-copy {
-  max-width: 720px;
+  max-width: 780px;
 }
 
 .hero-meta {
