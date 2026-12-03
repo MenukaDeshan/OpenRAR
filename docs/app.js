@@ -49,7 +49,7 @@
       path: "C:\\Users\\Deshan\\Releases",
       parent: "downloads",
       items: [
-        { name: "OpenRAR-x64-0.3.0-Setup.exe", type: "Application", size: "13.39 MB", packed: "—", dot: "dot-dir" },
+        { name: "OpenRAR-x64-0.3.0-Setup.exe", type: "Application", size: "12.45 MB", packed: "—", dot: "dot-dir" },
         { name: "SHA256SUMS.txt", type: "Text Document", size: "95 B", packed: "—", dot: "dot-dir" },
         { name: "latest.json", type: "JSON File", size: "313 B", packed: "—", dot: "dot-dir" }
       ]
