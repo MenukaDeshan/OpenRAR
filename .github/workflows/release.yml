@@ -36,7 +36,7 @@ jobs:
         run: cargo test --workspace
 
       - name: Build OpenRAR binaries, Win11 shell extension & standalone installer
-        shell: pwsh
+        shell: powershell
         env:
           OPENRAR_UPDATE_REPO: ${{ github.repository }}
         run: |

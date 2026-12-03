@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>OpenRAR</title>
+  <desc>A cream archive file with a black zipper on a tangerine tile.</desc>
+  <rect x="2" y="2" width="124" height="124" rx="26" fill="#FA892E"/>
+  <g transform="rotate(-7 64 64)" stroke="#191814" stroke-width="4" stroke-linejoin="round">
+    <path d="M34 23H78L95 40V104H34Z" fill="#FFF1D1"/>
+    <path d="M78 23V40H95Z" fill="#FFC278"/>
+    <path d="M52 24H58V30H64V36H58V42H64V48H58V54H52V48H46V42H52V36H46V30H52Z" fill="#191814" stroke="none"/>
+    <rect x="46" y="53" width="18" height="12" rx="4" fill="#191814" stroke="none"/>
+    <path d="M52 61H58L63 79Q64 84 59 85H51Q46 84 47 79Z" fill="#FA892E"/>
+    <path d="M53 78H57" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>

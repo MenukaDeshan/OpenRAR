@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenRAR — Windows 11 Fluent archive manager in Rust</title>
+  <meta name="description" content="OpenRAR is a fast, open-source Windows 11 Fluent archive and file manager built in Rust. Native top-level right-click menu, standalone installer, and zero nag screens." />
+  <link rel="icon" href="assets/openrar.ico" sizes="any" />
+  <link rel="icon" href="assets/openrar-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="OpenRAR home">
+        <img src="assets/openrar-logo.svg" alt="" width="28" height="28" class="brand-mark" />
+        <span class="brand-name">OpenRAR</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#preview">Preview</a>
+        <a href="#windows-shell">Windows 11</a>
+        <a href="#formats">Formats</a>
+        <a href="#cli">CLI</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="Switch light or dark theme" title="Switch Fluent Light / Dark">
+          <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <a class="btn btn-primary btn-sm" href="#download">Download v0.3.0</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="hero-copy">
+          <p class="hero-meta mono">v0.3.0 · Windows 11 x64 · Rust 2024 · MIT License</p>
+          <h1>Archive management built for Windows 11, without the nag screens</h1>
+          <p class="hero-sub">
+            OpenRAR pairs a native Rust archive engine with a Fluent Light and Dark interface, a top-level Windows 11 right-click menu, and a single 13.39 MB per-user installer.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#download">Download Setup (13.39 MB)</a>
+            <a class="btn btn-secondary" href="https://github.com/MenukaDeshan/OpenRAR" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
+          </div>
+        </div>
+
+        <div class="app-stage" id="preview">
+          <div class="stage-bar">
+            <div class="stage-tabs" role="tablist" aria-label="Interactive OpenRAR views">
+              <button type="button" class="stage-tab is-active" role="tab" aria-selected="true" data-stage-view="explorer">Desktop file &amp; archive manager</button>
+              <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage-view="context">Windows 11 right-click menu</button>
+            </div>
+            <span class="stage-hint mono" id="stageHint">Click any archive row to inspect inside</span>
+          </div>
+
+          <div class="win-frame" id="winExplorerView">
+            <div class="win-titlebar">
+              <div class="win-title-left">
+                <img src="assets/openrar-logo.svg" alt="" width="16" height="16" />
+                <span class="win-title-text" id="winTitleText">OpenRAR — C:\Users\Deshan\Downloads</span>
+              </div>
+              <div class="win-controls" aria-hidden="true">
+                <span class="win-ctrl">
+                  <svg viewBox="0 0 12 12" width="10" height="10"><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.2"/></svg>
+                </span>
+                <span class="win-ctrl">
+                  <svg viewBox="0 0 12 12" width="10" height="10"><rect x="2.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+                </span>
+                <span class="win-ctrl win-ctrl-close">
+                  <svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.2"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="win-menubar" aria-label="Application menu bar">
+              <span>File</span>
+              <span>Commands</span>
+              <span>Tools</span>
+              <span>Favorites</span>
+              <span>Options</span>
+              <span>Help</span>
+            </div>
+
+            <div class="win-toolbar" role="toolbar" aria-label="Archive actions">
+              <button type="button" class="tb-btn" data-action="add">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="M12 8v8M8 12h8"/></svg>
+                <span>Add</span>
+              </button>
+              <button type="button" class="tb-btn" data-action="extract">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Extract</span>
+              </button>
+              <button type="button" class="tb-btn" data-action="test">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span>Test</span>
+              </button>
+              <button type="button" class="tb-btn" data-action="view">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span>View</span>
+              </button>
+              <button type="button" class="tb-btn" data-action="info">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <span>Info</span>
+              </button>
+              <button type="button" class="tb-btn" data-action="repair">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                <span>Repair</span>
+              </button>
+            </div>
+
+            <div class="win-addressbar">
+              <button type="button" class="nav-chip" id="btnUpDir" title="Up one level" aria-label="Up one level">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+              </button>
+              <div class="breadcrumb mono" id="breadcrumb">C:\Users\Deshan\Downloads</div>
+              <div class="shortcut-group" aria-hidden="true">
+                <kbd>Alt</kbd><kbd>E</kbd>
+              </div>
+            </div>
+
+            <div class="win-body">
+              <aside class="win-sidebar" aria-label="Locations">
+                <div class="side-group">
+                  <div class="side-heading">Favorites</div>
+                  <button type="button" class="side-item is-selected" data-folder="downloads">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Downloads</span>
+                  </button>
+                  <button type="button" class="side-item" data-folder="releases">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                    <span>Releases</span>
+                  </button>
+                </div>
+                <div class="side-group">
+                  <div class="side-heading">Drives</div>
+                  <div class="side-item side-static">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>
+                    <span>Local Disk (C:)</span>
+                  </div>
+                  <div class="side-item side-static">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>
+                    <span>Work (D:)</span>
+                  </div>
+                </div>
+              </aside>
+
+              <div class="win-list-wrap">
+                <table class="file-table" aria-label="Files and archives">
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Type</th>
+                      <th scope="col" class="num">Size</th>
+                      <th scope="col" class="num">Packed</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fileRows"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="win-statusbar">
+              <span id="statusLeft">4 items · Ready</span>
+              <span class="mono" id="statusRight">Zip-Slip guard active</span>
+            </div>
+          </div>
+
+          <div class="context-stage is-hidden" id="winContextView">
+            <div class="explorer-mock">
+              <div class="explorer-row is-selected">
+                <span class="dot dot-zip" aria-hidden="true"></span>
+                <span class="explorer-name">release-v0.3.0-assets.rar</span>
+                <span class="explorer-meta mono">RAR5 Archive · 48.2 MB</span>
+              </div>
+
+              <div class="win11-menu" role="menu" aria-label="Windows 11 top-level context menu">
+                <div class="win11-item">Open with OpenRAR</div>
+                <div class="win11-item is-highlight">
+                  <span class="win11-item-left">
+                    <img src="assets/openrar-logo.svg" alt="" width="16" height="16" />
+                    <span>OpenRAR</span>
+                  </span>
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m9 18 6-6-6-6"/></svg>
+                </div>
+                <div class="win11-sep"></div>
+                <div class="win11-item is-muted">Copy as path</div>
+                <div class="win11-item is-muted">Properties</div>
+                <div class="win11-sep"></div>
+                <div class="win11-item is-muted">Show more options</div>
+              </div>
+
+              <div class="win11-submenu" role="menu" aria-label="OpenRAR shell commands">
+                <div class="win11-item">Extract Here</div>
+                <div class="win11-item">Extract to "release-v0.3.0-assets\"</div>
+                <div class="win11-item">Extract files...</div>
+                <div class="win11-sep"></div>
+                <div class="win11-item">Test archive</div>
+                <div class="win11-sep"></div>
+                <div class="win11-item">Add to "release-v0.3.0-assets.zip"</div>
+                <div class="win11-item">Add to "release-v0.3.0-assets.7z"</div>
+              </div>
+            </div>
+            <p class="context-caption">
+              Implemented with Windows 11 <code>IExplorerCommand</code> and <code>IEnumExplorerCommand</code> in <code>openrar_ext.dll</code> plus a Sparse MSIX manifest, with an automatic per-user <code>HKCU</code> classic fallback.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="windows-shell">
+      <div class="container">
+        <div class="section-head">
+          <h2>Engineered for Windows 11 details</h2>
+          <p>Every piece compiles to native x64 binaries with no Electron runtime, no background bloat, and no Administrator prompt.</p>
+        </div>
+
+        <div class="bento-asymmetric">
+          <article class="panel panel-wide">
+            <div class="panel-top">
+              <h3>Native Windows 11 shell extension</h3>
+              <span class="meta-text mono">openrar_ext.dll · 255.5 KB</span>
+            </div>
+            <p>
+              OpenRAR registers a true top-level cascading menu right inside the modern Windows 11 Explorer menu so you do not have to click Show more options every time you extract a folder.
+            </p>
+            <ul class="spec-list">
+              <li>Dynamic filenames directly in menu actions (<code>Extract to "&lt;folder&gt;\"</code>, <code>Add to "&lt;name&gt;.zip"</code>)</li>
+              <li>Automatic per-user <code>HKCU\Software\Classes</code> fallback when Developer Mode or code signing is unavailable</li>
+              <li>Silent registration using Windows <code>CREATE_NO_WINDOW</code> so zero console windows flash during setup</li>
+            </ul>
+          </article>
+
+          <div class="panel-stack">
+            <article class="panel">
+              <div class="panel-top">
+                <h3>Single-screen per-user setup</h3>
+                <span class="meta-text mono">13.39 MB</span>
+              </div>
+              <p>
+                Installs <code>openrar.exe</code>, <code>openrar-cli.exe</code>, shell assets, archive associations, user <code>PATH</code>, and <code>Uninstall.exe</code> into <code>%LOCALAPPDATA%\Programs\OpenRAR</code> without UAC elevation.
+              </p>
+            </article>
+
+            <article class="panel">
+              <div class="panel-top">
+                <h3>Safe extraction &amp; integrity</h3>
+                <span class="meta-text mono">Rust 2024</span>
+              </div>
+              <p>
+                Blocks Zip-Slip path traversal before writing to disk, prompts cleanly for RAR5/ZIP/7Z passwords, repairs damaged ZIP headers, and computes archive SHA-256 digests in the Info panel.
+              </p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="formats">
+      <div class="container">
+        <div class="section-head">
+          <h2>Format support</h2>
+          <p>Read the formats you receive every day and create portable archives with selectable Store, Fast, Normal, or Best compression.</p>
+        </div>
+
+        <div class="table-card">
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th scope="col">Archive format</th>
+                <th scope="col">Browse &amp; view</th>
+                <th scope="col">Extract</th>
+                <th scope="col">Test</th>
+                <th scope="col">Create</th>
+                <th scope="col">Delete &amp; repair</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>RAR</strong> <span class="muted">RAR4 / RAR5</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-no" aria-label="Not supported">—</span></td>
+                <td><span class="cell-no" aria-label="Not supported">—</span></td>
+              </tr>
+              <tr>
+                <td><strong>ZIP</strong> <span class="muted">AES / Deflate / LZMA</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+              </tr>
+              <tr>
+                <td><strong>7Z</strong> <span class="muted">LZMA / AES-256</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-no" aria-label="Not supported">—</span></td>
+              </tr>
+              <tr>
+                <td><strong>TAR</strong> <span class="muted">Uncompressed</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-no" aria-label="Not supported">—</span></td>
+              </tr>
+              <tr>
+                <td><strong>TAR.GZ / TGZ</strong> <span class="muted">Gzip stream</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-no" aria-label="Not supported">—</span></td>
+              </tr>
+              <tr>
+                <td><strong>GZ</strong> <span class="muted">Single-file gzip</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-yes" aria-label="Supported">✓</span></td>
+                <td><span class="cell-no" aria-label="Not supported">—</span></td>
+                <td><span class="cell-no" aria-label="Not supported">—</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="cli">
+      <div class="container">
+        <div class="cli-split">
+          <div class="cli-intro">
+            <h2>Scriptable CLI &amp; verified auto-updates</h2>
+            <p>
+              Setup adds <code>openrar-cli</code> to your user <code>PATH</code> for build scripts and automation, while the desktop app checks for verified SHA-256 updates over WinHTTP and applies <code>--update</code> in place.
+            </p>
+            <div class="cli-pills" role="tablist" aria-label="CLI command examples">
+              <button type="button" class="cli-pill is-active" data-cmd="list">list</button>
+              <button type="button" class="cli-pill" data-cmd="extract">extract</button>
+              <button type="button" class="cli-pill" data-cmd="create">create</button>
+              <button type="button" class="cli-pill" data-cmd="test">test</button>
+            </div>
+          </div>
+
+          <div class="terminal-card">
+            <div class="terminal-bar">
+              <span class="mono">PowerShell · openrar-cli</span>
+              <button type="button" class="copy-btn" id="copyCliBtn">Copy</button>
+            </div>
+            <pre class="terminal-code mono" id="cliCode"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="container">
+        <div class="download-card">
+          <div class="download-main">
+            <div class="download-brand">
+              <img src="assets/openrar-logo.svg" alt="" width="40" height="40" />
+              <div>
+                <h2>OpenRAR v0.3.0 for Windows x64</h2>
+                <p class="muted">Standalone Fluent installer · Includes GUI, CLI, shell extension, and uninstaller</p>
+              </div>
+            </div>
+            <div class="download-actions">
+              <a class="btn btn-primary" href="https://github.com/MenukaDeshan/OpenRAR/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">Download from GitHub Releases</a>
+              <button type="button" class="btn btn-secondary" id="copyShaBtn">Copy SHA-256</button>
+            </div>
+          </div>
+
+          <div class="checksum-box">
+            <div class="checksum-row">
+              <span class="checksum-label">File</span>
+              <code class="mono">OpenRAR-x64-0.3.0-Setup.exe (13.39 MB)</code>
+            </div>
+            <div class="checksum-row">
+              <span class="checksum-label">SHA-256</span>
+              <code class="mono" id="shaValue">36ee73be247b7f94c05d1bdf43bafae9234e4351c162ec6dcbfcff1554db84d1</code>
+            </div>
+            <div class="checksum-row">
+              <span class="checksum-label">Verify</span>
+              <code class="mono">Get-FileHash .\OpenRAR-x64-0.3.0-Setup.exe -Algorithm SHA256</code>
+            </div>
+          </div>
+
+          <p class="download-note">
+            Note: Enabling the unsigned Windows 11 top-level Sparse MSIX menu requires Windows Developer Mode (Settings → System → For developers) or a trusted code-signing certificate; classic right-click integration works on every Windows 10/11 system with no extra setup.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <img src="assets/openrar-logo.svg" alt="" width="20" height="20" />
+        <span>OpenRAR · Open-source under the MIT License</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/MenukaDeshan/OpenRAR/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+        <a href="https://github.com/MenukaDeshan/OpenRAR/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a>
+        <a href="https://github.com/MenukaDeshan/OpenRAR/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a>
+        <a href="https://github.com/MenukaDeshan/OpenRAR/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -32,7 +32,7 @@ use zip::ZipArchive;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LOGO_PNG: &[u8] = include_bytes!("../../../assets/openrar-logo.png");
-const PAYLOAD_ZIP: &[u8] = include_bytes!("../payload.zip");
+const PAYLOAD_ZIP: &[u8] = include_bytes!(env!("OPENRAR_PAYLOAD_ZIP"));
 const ARCHIVE_EXTS: &[&str] = &[".rar", ".zip", ".7z", ".tar", ".tgz", ".gz"];
 
 #[derive(Debug, Clone)]
