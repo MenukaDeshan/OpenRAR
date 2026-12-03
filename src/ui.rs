@@ -18,7 +18,7 @@ use crate::archive::{
     ExtractReport, ProgressUpdate, RepairReport, TaskControl, TestReport,
 };
 use crate::format::{format_bytes, format_savings, format_unix_timestamp};
-use crate::icons::{load_logo_texture, paint_file_icon, paint_toolbar_icon, FileIcon, ToolbarIcon};
+use crate::icons::{load_logo_texture, paint_file_icon, paint_toolbar_icon, paint_ui_icon, FileIcon, ToolbarIcon, UiIcon};
 use crate::shell::{
     default_favorites, install_context_menu, list_drives, open_with_default_app,
     shell_integration_status, uninstall_context_menu, ShellIntegrationStatus,
@@ -2294,29 +2294,20 @@ impl OpenRarApp {
             .inner_margin(Margin::symmetric(10, 5))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    // Back / Forward / Up arrows
-                    if ui
-                        .add_enabled(
-                            can_back,
-                            egui::Button::new(RichText::new("‹").size(16.0)).frame(false),
-                        )
+                    // Back / Forward / Up vector icon buttons
+                    if vector_icon_button(ui, UiIcon::Back, Vec2::splat(24.0), can_back, false, p)
                         .on_hover_text("Back")
                         .clicked()
                     {
                         self.go_back();
                     }
-                    if ui
-                        .add_enabled(
-                            can_fwd,
-                            egui::Button::new(RichText::new("›").size(16.0)).frame(false),
-                        )
+                    if vector_icon_button(ui, UiIcon::Forward, Vec2::splat(24.0), can_fwd, false, p)
                         .on_hover_text("Forward")
                         .clicked()
                     {
                         self.go_forward();
                     }
-                    if ui
-                        .add(egui::Button::new(RichText::new("↑").size(13.5)).frame(false))
+                    if vector_icon_button(ui, UiIcon::Up, Vec2::splat(24.0), true, false, p)
                         .on_hover_text("Up one level (Backspace)")
                         .clicked()
                     {
@@ -2355,34 +2346,16 @@ impl OpenRarApp {
                     }
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        // List / Grid view toggle (exact two buttons on right of Fluent bar)
+                        // List / Grid view toggle (vector icons on right of Fluent bar)
                         let list_active = self.view_mode == ViewMode::List;
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("☰")
-                                        .size(13.0)
-                                        .color(if list_active { p.accent } else { p.muted }),
-                                )
-                                .fill(if list_active { p.hover } else { Color32::TRANSPARENT })
-                                .stroke(Stroke::NONE),
-                            )
+                        if vector_icon_button(ui, UiIcon::ViewList, Vec2::splat(26.0), true, list_active, p)
                             .on_hover_text("List view")
                             .clicked()
                         {
                             self.view_mode = ViewMode::List;
                         }
                         let grid_active = self.view_mode == ViewMode::Grid;
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("⊞")
-                                        .size(14.0)
-                                        .color(if grid_active { p.accent } else { p.muted }),
-                                )
-                                .fill(if grid_active { p.hover } else { Color32::TRANSPARENT })
-                                .stroke(Stroke::NONE),
-                            )
+                        if vector_icon_button(ui, UiIcon::ViewGrid, Vec2::splat(26.0), true, grid_active, p)
                             .on_hover_text("Grid view")
                             .clicked()
                         {
@@ -2392,7 +2365,16 @@ impl OpenRarApp {
                         ui.separator();
 
                         // Quick Drives & Favorites dropdown
-                        ui.menu_button(RichText::new("⌄").size(13.0).color(p.muted), |ui| {
+                        let menu_resp = vector_icon_button(
+                            ui,
+                            UiIcon::ChevronDown,
+                            Vec2::splat(26.0),
+                            true,
+                            false,
+                            p,
+                        )
+                        .on_hover_text("Drives & Favorites");
+                        egui::Popup::menu(&menu_resp).show(|ui| {
                             ui.label(RichText::new("Drives").size(11.0).color(p.muted));
                             for drv in list_drives() {
                                 if ui.button(drv.display().to_string()).clicked() {
@@ -2439,7 +2421,7 @@ impl OpenRarApp {
                         accum.push(part);
                     }
                     if i > 0 {
-                        ui.label(RichText::new("▸").size(10.5).color(p.muted));
+                        paint_inline_icon(ui, UiIcon::ChevronRight, 11.0, p.muted);
                     }
                     let is_last = i + 1 == comps.len();
                     let target = accum.clone();
@@ -2455,8 +2437,7 @@ impl OpenRarApp {
                         self.navigate_local(target, true);
                     }
                 }
-                if ui
-                    .add(egui::Button::new(RichText::new("✎").size(11.0).color(p.muted)).frame(false))
+                if vector_icon_button(ui, UiIcon::Edit, Vec2::splat(22.0), true, false, p)
                     .on_hover_text("Edit path (Ctrl+L)")
                     .clicked()
                 {
@@ -2487,7 +2468,7 @@ impl OpenRarApp {
                 {
                     self.navigate_local(parent_dir, false);
                 }
-                ui.label(RichText::new("▸").size(10.5).color(p.muted));
+                paint_inline_icon(ui, UiIcon::ChevronRight, 11.0, p.muted);
                 let arch_name = info
                     .path
                     .file_name()
@@ -2529,7 +2510,7 @@ impl OpenRarApp {
                             accum.push('/');
                         }
                         accum.push_str(part);
-                        ui.label(RichText::new("▸").size(10.5).color(p.muted));
+                        paint_inline_icon(ui, UiIcon::ChevronRight, 11.0, p.muted);
                         let target = accum.clone();
                         let is_last = i + 1 == parts.len();
                         if ui
@@ -2868,25 +2849,35 @@ impl OpenRarApp {
 
     fn sort_header(&mut self, ui: &mut egui::Ui, label: &str, col: SortColumn, width: f32) {
         let p = self.palette();
-        let arrow = if self.sort_col == col {
-            if self.sort_asc { " ↑" } else { " ↓" }
-        } else {
-            ""
-        };
+        let is_active = self.sort_col == col;
         ui.allocate_ui_with_layout(
             Vec2::new(width, 24.0),
             Layout::left_to_right(Align::Center),
             |ui| {
-                let col_color = if self.sort_col == col { p.text } else { p.muted };
-                if ui
+                ui.spacing_mut().item_spacing.x = 3.0;
+                let col_color = if is_active { p.text } else { p.muted };
+                let clicked = ui
                     .add(
-                        egui::Button::new(
-                            RichText::new(format!("{label}{arrow}")).size(11.5).color(col_color),
-                        )
-                        .frame(false),
+                        egui::Button::new(RichText::new(label).size(11.5).color(col_color))
+                            .frame(false),
                     )
-                    .clicked()
-                {
+                    .clicked();
+                let mut arrow_clicked = false;
+                if is_active {
+                    let (r, resp) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::click());
+                    paint_ui_icon(
+                        ui.painter(),
+                        r,
+                        if self.sort_asc {
+                            UiIcon::SortAsc
+                        } else {
+                            UiIcon::SortDesc
+                        },
+                        col_color,
+                    );
+                    arrow_clicked = resp.clicked();
+                }
+                if clicked || arrow_clicked {
                     self.toggle_sort(col);
                 }
             },
@@ -2950,7 +2941,7 @@ impl OpenRarApp {
                                 let unpacked = info.total_unpacked();
                                 ui.label(
                                     RichText::new(format!(
-                                        "{} files, {} folders  ·  {} → {} ({} saved)",
+                                        "{} files, {} folders  ·  {} -> {} ({} saved)",
                                         info.file_count(),
                                         info.folder_count(),
                                         format_bytes(unpacked),
@@ -2998,7 +2989,7 @@ impl OpenRarApp {
             .inner_margin(Margin::symmetric(12, 7))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("●").size(10.0).color(dot));
+                    paint_inline_icon(ui, UiIcon::StatusDot, 12.0, dot);
                     ui.label(RichText::new(&toast.text).size(12.5).color(p.text));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
@@ -3103,17 +3094,17 @@ impl OpenRarApp {
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
                     ui.add_space(34.0);
-                    if progress_pill_button(ui, "v", "Minimize", p.accent, p) {
+                    if progress_pill_button(ui, UiIcon::ChevronDown, "Minimize", p.accent, p) {
                         task.minimized = true;
                     }
                     ui.add_space(28.0);
                     let pause_lbl = if paused { "Resume" } else { "Pause" };
-                    let pause_sym = if paused { "▶" } else { "||" };
-                    if progress_pill_button(ui, pause_sym, pause_lbl, p.accent, p) {
+                    let pause_ico = if paused { UiIcon::Play } else { UiIcon::Pause };
+                    if progress_pill_button(ui, pause_ico, pause_lbl, p.accent, p) {
                         task.control.toggle_pause();
                     }
                     ui.add_space(28.0);
-                    if progress_pill_button(ui, "×", "Cancel", p.danger, p) {
+                    if progress_pill_button(ui, UiIcon::Close, "Cancel", p.danger, p) {
                         task.control.cancel();
                     }
                 });
@@ -3678,8 +3669,11 @@ impl OpenRarApp {
                             egui::ScrollArea::vertical().show(ui, |ui| {
                                 for r in &modal.results {
                                     ui.horizontal(|ui| {
+                                        if r.is_dir {
+                                            paint_inline_icon(ui, UiIcon::ChevronRight, 11.0, p.muted);
+                                        }
                                         let lbl = if r.is_dir {
-                                            format!("▸ {}", r.display)
+                                            r.display.clone()
                                         } else {
                                             format!("{}  ({})", r.display, format_bytes(r.size))
                                         };
@@ -3926,7 +3920,7 @@ impl OpenRarApp {
                 ui.horizontal(|ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let go = egui::Button::new(
-                            RichText::new("Continue →").color(p.accent_text).strong(),
+                            RichText::new("Continue").color(p.accent_text).strong(),
                         )
                         .fill(p.accent)
                         .stroke(Stroke::NONE);
@@ -4290,9 +4284,48 @@ impl OpenRarApp {
     }
 }
 
+fn paint_inline_icon(ui: &mut egui::Ui, icon: UiIcon, size: f32, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+    paint_ui_icon(ui.painter(), rect, icon, color);
+}
+
+fn vector_icon_button(
+    ui: &mut egui::Ui,
+    icon: UiIcon,
+    size: Vec2,
+    enabled: bool,
+    active: bool,
+    p: Palette,
+) -> egui::Response {
+    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let (rect, resp) = ui.allocate_exact_size(size, sense);
+    let fill = if !enabled {
+        Color32::TRANSPARENT
+    } else if active || resp.hovered() {
+        p.hover
+    } else {
+        Color32::TRANSPARENT
+    };
+    if fill != Color32::TRANSPARENT {
+        ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
+    }
+    let color = if !enabled {
+        Color32::from_rgba_unmultiplied(p.muted.r(), p.muted.g(), p.muted.b(), 105)
+    } else if active {
+        p.accent
+    } else if resp.hovered() {
+        p.text
+    } else {
+        p.muted
+    };
+    let icon_rect = Rect::from_center_size(rect.center(), Vec2::splat(14.0));
+    paint_ui_icon(ui.painter(), icon_rect, icon, color);
+    resp
+}
+
 fn progress_pill_button(
     ui: &mut egui::Ui,
-    glyph: &str,
+    icon: UiIcon,
     label: &str,
     accent: Color32,
     p: Palette,
@@ -4306,13 +4339,8 @@ fn progress_pill_button(
     };
     let fg = if resp.hovered() { Color32::WHITE } else { accent };
     ui.painter().circle_filled(circle_center, 13.0, bg);
-    ui.painter().text(
-        circle_center,
-        egui::Align2::CENTER_CENTER,
-        glyph,
-        FontId::proportional(12.0),
-        fg,
-    );
+    let icon_rect = Rect::from_center_size(circle_center, Vec2::splat(13.0));
+    paint_ui_icon(ui.painter(), icon_rect, icon, fg);
     ui.painter().text(
         Pos2::new(rect.center().x, rect.bottom() - 8.0),
         egui::Align2::CENTER_CENTER,

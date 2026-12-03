@@ -480,3 +480,156 @@ pub fn load_logo_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
     let color_image = ColorImage::from_rgba_unmultiplied([128, 128], resized.as_raw());
     Some(ctx.load_texture("openrar_brand_logo", color_image, egui::TextureOptions::LINEAR))
 }
+
+/// Crisp vector UI chrome icons painted directly on `egui::Painter`
+/// (zero font-glyph fallback / missing-character tofu boxes across Windows, macOS, and Linux).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiIcon {
+    Back,
+    Forward,
+    Up,
+    ChevronRight,
+    ChevronDown,
+    Edit,
+    ViewList,
+    ViewGrid,
+    SortAsc,
+    SortDesc,
+    StatusDot,
+    Play,
+    Pause,
+    Close,
+}
+
+pub fn paint_ui_icon(painter: &egui::Painter, rect: Rect, icon: UiIcon, color: Color32) {
+    let c = rect.center();
+    let s = rect.width().min(rect.height());
+    let u = s / 16.0;
+    let stroke = Stroke::new((1.5 * u).max(1.25), color);
+
+    match icon {
+        UiIcon::Back => {
+            let p1 = Pos2::new(c.x + 2.2 * u, c.y - 4.2 * u);
+            let p2 = Pos2::new(c.x - 2.2 * u, c.y);
+            let p3 = Pos2::new(c.x + 2.2 * u, c.y + 4.2 * u);
+            painter.line_segment([p1, p2], stroke);
+            painter.line_segment([p2, p3], stroke);
+        }
+        UiIcon::Forward => {
+            let p1 = Pos2::new(c.x - 2.2 * u, c.y - 4.2 * u);
+            let p2 = Pos2::new(c.x + 2.2 * u, c.y);
+            let p3 = Pos2::new(c.x - 2.2 * u, c.y + 4.2 * u);
+            painter.line_segment([p1, p2], stroke);
+            painter.line_segment([p2, p3], stroke);
+        }
+        UiIcon::Up => {
+            let top = Pos2::new(c.x, c.y - 4.6 * u);
+            let bot = Pos2::new(c.x, c.y + 4.8 * u);
+            let l = Pos2::new(c.x - 3.6 * u, c.y - 1.0 * u);
+            let r = Pos2::new(c.x + 3.6 * u, c.y - 1.0 * u);
+            painter.line_segment([top, bot], stroke);
+            painter.line_segment([l, top], stroke);
+            painter.line_segment([r, top], stroke);
+        }
+        UiIcon::ChevronRight => {
+            let thin = Stroke::new((1.35 * u).max(1.15), color);
+            let p1 = Pos2::new(c.x - 1.8 * u, c.y - 3.4 * u);
+            let p2 = Pos2::new(c.x + 2.0 * u, c.y);
+            let p3 = Pos2::new(c.x - 1.8 * u, c.y + 3.4 * u);
+            painter.line_segment([p1, p2], thin);
+            painter.line_segment([p2, p3], thin);
+        }
+        UiIcon::ChevronDown => {
+            let p1 = Pos2::new(c.x - 3.8 * u, c.y - 1.8 * u);
+            let p2 = Pos2::new(c.x, c.y + 2.2 * u);
+            let p3 = Pos2::new(c.x + 3.8 * u, c.y - 1.8 * u);
+            painter.line_segment([p1, p2], stroke);
+            painter.line_segment([p2, p3], stroke);
+        }
+        UiIcon::Edit => {
+            let thin = Stroke::new((1.35 * u).max(1.15), color);
+            let tip = Pos2::new(c.x - 4.4 * u, c.y + 4.4 * u);
+            let body_bl = Pos2::new(c.x - 2.6 * u, c.y + 4.2 * u);
+            let body_tl = Pos2::new(c.x - 4.2 * u, c.y + 2.6 * u);
+            let top_l = Pos2::new(c.x + 1.8 * u, c.y - 3.6 * u);
+            let top_r = Pos2::new(c.x + 3.6 * u, c.y - 1.8 * u);
+            painter.line_segment([tip, body_bl], thin);
+            painter.line_segment([tip, body_tl], thin);
+            painter.line_segment([body_tl, top_l], thin);
+            painter.line_segment([body_bl, top_r], thin);
+            painter.line_segment([top_l, top_r], thin);
+            painter.line_segment(
+                [Pos2::new(c.x + 0.4 * u, c.y - 2.2 * u), Pos2::new(c.x + 2.2 * u, c.y - 0.4 * u)],
+                thin,
+            );
+        }
+        UiIcon::ViewList => {
+            for dy in [-3.8_f32, 0.0, 3.8] {
+                let y = c.y + dy * u;
+                painter.circle_filled(Pos2::new(c.x - 4.6 * u, y), (1.0 * u).max(1.0), color);
+                painter.line_segment(
+                    [Pos2::new(c.x - 2.0 * u, y), Pos2::new(c.x + 5.2 * u, y)],
+                    stroke,
+                );
+            }
+        }
+        UiIcon::ViewGrid => {
+            let thin = Stroke::new((1.35 * u).max(1.15), color);
+            let cell = 4.2 * u;
+            let gap = 1.6 * u;
+            for (dx, dy) in [
+                (-cell - gap * 0.5, -cell - gap * 0.5),
+                (gap * 0.5, -cell - gap * 0.5),
+                (-cell - gap * 0.5, gap * 0.5),
+                (gap * 0.5, gap * 0.5),
+            ] {
+                let r = Rect::from_min_size(Pos2::new(c.x + dx, c.y + dy), Vec2::splat(cell));
+                painter.rect_stroke(r, CornerRadius::same(1), thin, StrokeKind::Inside);
+            }
+        }
+        UiIcon::SortAsc => {
+            let p1 = Pos2::new(c.x - 3.2 * u, c.y + 1.8 * u);
+            let p2 = Pos2::new(c.x, c.y - 2.0 * u);
+            let p3 = Pos2::new(c.x + 3.2 * u, c.y + 1.8 * u);
+            painter.line_segment([p1, p2], stroke);
+            painter.line_segment([p2, p3], stroke);
+        }
+        UiIcon::SortDesc => {
+            let p1 = Pos2::new(c.x - 3.2 * u, c.y - 1.8 * u);
+            let p2 = Pos2::new(c.x, c.y + 2.0 * u);
+            let p3 = Pos2::new(c.x + 3.2 * u, c.y - 1.8 * u);
+            painter.line_segment([p1, p2], stroke);
+            painter.line_segment([p2, p3], stroke);
+        }
+        UiIcon::StatusDot => {
+            painter.circle_filled(c, (3.6 * u).max(3.5), color);
+        }
+        UiIcon::Play => {
+            let pts = vec![
+                Pos2::new(c.x - 2.4 * u, c.y - 3.8 * u),
+                Pos2::new(c.x + 3.8 * u, c.y),
+                Pos2::new(c.x - 2.4 * u, c.y + 3.8 * u),
+            ];
+            painter.add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
+        }
+        UiIcon::Pause => {
+            let bar_w = (2.1 * u).max(2.0);
+            let bar_h = (7.4 * u).max(6.0);
+            let left = Rect::from_center_size(Pos2::new(c.x - 2.3 * u, c.y), Vec2::new(bar_w, bar_h));
+            let right = Rect::from_center_size(Pos2::new(c.x + 2.3 * u, c.y), Vec2::new(bar_w, bar_h));
+            painter.rect_filled(left, CornerRadius::same(1), color);
+            painter.rect_filled(right, CornerRadius::same(1), color);
+        }
+        UiIcon::Close => {
+            let d = 3.6 * u;
+            painter.line_segment(
+                [Pos2::new(c.x - d, c.y - d), Pos2::new(c.x + d, c.y + d)],
+                stroke,
+            );
+            painter.line_segment(
+                [Pos2::new(c.x + d, c.y - d), Pos2::new(c.x - d, c.y + d)],
+                stroke,
+            );
+        }
+    }
+}
