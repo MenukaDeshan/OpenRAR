@@ -1,0 +1,17 @@
+[package]
+name = "openrar-setup"
+version = "0.3.0"
+edition = "2024"
+description = "Standalone Windows 11 Fluent GUI installer and uninstaller for OpenRAR."
+license = "MIT"
+repository = "https://github.com/MenukaDeshan/OpenRAR"
+
+[[bin]]
+name = "openrar-setup"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow"] }
+rfd = "0.18"
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+image = { version = "0.25", default-features = false, features = ["png"] }

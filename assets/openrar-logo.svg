@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Soft Fluent elevation shadows -->
+    <filter id="layerShadow" x="-15%" y="-15%" width="130%" height="145%">
+      <feDropShadow dx="0" dy="14" stdDeviation="15" flood-color="#0A101D" flood-opacity="0.22" />
+    </filter>
+
+    <filter id="strapShadow" x="-30%" y="-10%" width="160%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0A101D" flood-opacity="0.34" />
+    </filter>
+
+    <filter id="buckleShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#090E1A" flood-opacity="0.38" />
+    </filter>
+
+    <filter id="prongShadow" x="-20%" y="-30%" width="150%" height="180%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#090E1A" flood-opacity="0.35" />
+    </filter>
+
+    <!-- Layer 1 (Top): Cobalt Blue — matches OpenRAR primary #0078D4 accent -->
+    <linearGradient id="cobaltGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#3BA8FF" />
+      <stop offset="46%" stop-color="#0078D4" />
+      <stop offset="100%" stop-color="#00529B" />
+    </linearGradient>
+    <linearGradient id="cobaltSpine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#003E78" stop-opacity="0.48" />
+      <stop offset="82%" stop-color="#004F96" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#004F96" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Layer 2 (Middle): Fluent Emerald -->
+    <linearGradient id="emeraldGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="46%" stop-color="#0FA97B" />
+      <stop offset="100%" stop-color="#047457" />
+    </linearGradient>
+    <linearGradient id="emeraldSpine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#054F3D" stop-opacity="0.48" />
+      <stop offset="82%" stop-color="#04664D" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#04664D" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Layer 3 (Bottom): Warm Coral-Amber -->
+    <linearGradient id="coralGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#FFA347" />
+      <stop offset="46%" stop-color="#F26238" />
+      <stop offset="100%" stop-color="#C83A26" />
+    </linearGradient>
+    <linearGradient id="coralSpine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8F2418" stop-opacity="0.48" />
+      <stop offset="82%" stop-color="#AE2F20" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#AE2F20" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Top Specular Gloss for Fluent depth -->
+    <linearGradient id="topGloss" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.07" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Vertical Compression Strap: Deep Fluent Slate-Titanium -->
+    <linearGradient id="strapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="40%" stop-color="#2B374A" />
+      <stop offset="100%" stop-color="#172030" />
+    </linearGradient>
+    <linearGradient id="strapRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CBD5E1" stop-opacity="0.72" />
+      <stop offset="50%" stop-color="#94A3B8" stop-opacity="0.48" />
+      <stop offset="100%" stop-color="#64748B" stop-opacity="0.62" />
+    </linearGradient>
+    <linearGradient id="strapSheen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Central Precision Buckle Frame: Luminous Brushed Silver-Platinum -->
+    <linearGradient id="buckleGrad" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="48%" stop-color="#E8F0F8" />
+      <stop offset="100%" stop-color="#B8C5D6" />
+    </linearGradient>
+    <linearGradient id="buckleInnerShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#172030" />
+      <stop offset="100%" stop-color="#2B374A" />
+    </linearGradient>
+    <linearGradient id="prongGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="55%" stop-color="#E2EBF5" />
+      <stop offset="100%" stop-color="#C1CFE0" />
+    </linearGradient>
+
+    <clipPath id="clipTop">
+      <rect x="112" y="108" width="772" height="248" rx="54" />
+    </clipPath>
+    <clipPath id="clipMid">
+      <rect x="140" y="388" width="772" height="248" rx="54" />
+    </clipPath>
+    <clipPath id="clipBot">
+      <rect x="112" y="668" width="772" height="248" rx="54" />
+    </clipPath>
+  </defs>
+
+  <!-- ==================== LAYER 3 (BOTTOM): CORAL-AMBER ==================== -->
+  <g filter="url(#layerShadow)">
+    <rect x="112" y="668" width="772" height="248" rx="54" fill="url(#coralGrad)" />
+    <g clip-path="url(#clipBot)">
+      <rect x="112" y="668" width="112" height="248" fill="url(#coralSpine)" />
+      <rect x="222" y="668" width="4" height="248" fill="#FFFFFF" fill-opacity="0.22" />
+      <rect x="112" y="668" width="772" height="114" fill="url(#topGloss)" />
+    </g>
+    <rect x="115" y="671" width="766" height="242" rx="51" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="6" />
+  </g>
+
+  <!-- ==================== LAYER 2 (MIDDLE): EMERALD ==================== -->
+  <g filter="url(#layerShadow)">
+    <rect x="140" y="388" width="772" height="248" rx="54" fill="url(#emeraldGrad)" />
+    <g clip-path="url(#clipMid)">
+      <rect x="140" y="388" width="112" height="248" fill="url(#emeraldSpine)" />
+      <rect x="250" y="388" width="4" height="248" fill="#FFFFFF" fill-opacity="0.22" />
+      <rect x="140" y="388" width="772" height="114" fill="url(#topGloss)" />
+    </g>
+    <rect x="143" y="391" width="766" height="242" rx="51" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="6" />
+  </g>
+
+  <!-- ==================== LAYER 1 (TOP): COBALT BLUE ==================== -->
+  <g filter="url(#layerShadow)">
+    <rect x="112" y="108" width="772" height="248" rx="54" fill="url(#cobaltGrad)" />
+    <g clip-path="url(#clipTop)">
+      <rect x="112" y="108" width="112" height="248" fill="url(#cobaltSpine)" />
+      <rect x="222" y="108" width="4" height="248" fill="#FFFFFF" fill-opacity="0.24" />
+      <rect x="112" y="108" width="772" height="114" fill="url(#topGloss)" />
+    </g>
+    <rect x="115" y="111" width="766" height="242" rx="51" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="6" />
+  </g>
+
+  <!-- ==================== VERTICAL COMPRESSION STRAP (DEEP SLATE-TITANIUM) ==================== -->
+  <g filter="url(#strapShadow)">
+    <rect x="434" y="74" width="156" height="876" rx="40" fill="url(#strapGrad)" />
+    <rect x="448" y="88" width="52" height="848" rx="22" fill="url(#strapSheen)" />
+    <rect x="437" y="77" width="150" height="870" rx="37" fill="none" stroke="url(#strapRim)" stroke-width="6" />
+  </g>
+
+  <!-- ==================== CENTRAL PRECISION FLUENT BUCKLE ==================== -->
+  <g filter="url(#buckleShadow)">
+    <!-- Brushed Platinum outer buckle frame -->
+    <rect x="394" y="418" width="236" height="188" rx="46" fill="url(#buckleGrad)" stroke="#64748B" stroke-opacity="0.40" stroke-width="5" />
+    <!-- Recessed inner aperture -->
+    <rect x="434" y="458" width="156" height="108" rx="24" fill="url(#buckleInnerShadow)" />
+    <!-- Seamless integrated brushed-platinum buckle prong bridging from left wall -->
+    <path d="M 426 492 H 532 A 20 20 0 0 1 532 532 H 426 Z" fill="url(#prongGrad)" filter="url(#prongShadow)" />
+  </g>
+</svg>

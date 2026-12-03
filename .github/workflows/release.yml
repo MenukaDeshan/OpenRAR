@@ -1,0 +1,71 @@
+name: Release & Auto-Update Push
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without v prefix (e.g. 0.3.1)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Determine release version & repo
+        id: meta
+        shell: pwsh
+        run: |
+          $ver = if ("${{ inputs.version }}" -ne "") { "${{ inputs.version }}" } else { "${{ github.ref_name }}".TrimStart("v") }
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+          echo "tag=v$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Run unit tests
+        run: cargo test --workspace
+
+      - name: Build OpenRAR binaries, Win11 shell extension & standalone installer
+        shell: pwsh
+        env:
+          OPENRAR_UPDATE_REPO: ${{ github.repository }}
+        run: |
+          .\scripts\build-installer.ps1 -Version "${{ steps.meta.outputs.version }}"
+
+      - name: Generate SHA256SUMS.txt and latest.json
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $setup = "dist\OpenRAR-x64-$ver-Setup.exe"
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          "$hash  OpenRAR-x64-$ver-Setup.exe" | Set-Content -Encoding ascii "dist\SHA256SUMS.txt"
+          $latest = @{
+            version = $ver
+            tag_name = $tag
+            download_url = "https://github.com/${{ github.repository }}/releases/download/$tag/OpenRAR-x64-$ver-Setup.exe"
+            sha256 = $hash
+            notes = "OpenRAR $tag Windows x64 release."
+          } | ConvertTo-Json
+          $latest | Set-Content -Encoding utf8 "dist\latest.json"
+
+      - name: Publish GitHub Release (pushes update to all OpenRAR clients)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: OpenRAR ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/OpenRAR-x64-*-Setup.exe
+            dist/SHA256SUMS.txt
+            dist/latest.json

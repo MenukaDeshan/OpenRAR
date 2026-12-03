@@ -1,0 +1,22 @@
+[package]
+name = "openrar-ext"
+version = "0.3.0"
+edition = "2024"
+description = "Windows 11 IExplorerCommand shell extension DLL for OpenRAR."
+license = "MIT"
+repository = "https://github.com/MenukaDeshan/OpenRAR"
+
+[lib]
+name = "openrar_ext"
+crate-type = ["cdylib"]
+
+[dependencies]
+windows = { version = "0.62", features = [
+    
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemServices",
+    "Win32_UI_Shell",
+] }
+windows-core = "0.62"

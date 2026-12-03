@@ -1,0 +1,16 @@
+# Rust build outputs
+/target
+**/*.rs.bk
+*.pdb
+
+# Release & installer staging artifacts
+/dist
+/crates/openrar-setup/payload.zip
+*.msix
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
