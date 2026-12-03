@@ -15,7 +15,10 @@ fn hidden_cmd(program: &str) -> Command {
     Command::new(program)
 }
 
+#[cfg(target_os = "windows")]
 use crate::icons::write_app_ico;
+#[cfg(target_os = "linux")]
+use crate::icons::write_app_png;
 
 pub const ARCHIVE_EXTS: &[&str] = &[".rar", ".zip", ".7z", ".tar", ".tgz", ".gz"];
 
@@ -42,14 +45,30 @@ pub fn open_with_default_app(path: &Path) -> Result<(), String> {
             .map_err(|e| format!("Failed to open file: {e}"))?;
         Ok(())
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        hidden_cmd("open")
+            .arg(path)
+            .spawn()
+            .map_err(|e| format!("Failed to open file: {e}"))?;
+        Ok(())
+    }
+    #[cfg(target_os = "linux")]
+    {
+        hidden_cmd("xdg-open")
+            .arg(path)
+            .spawn()
+            .map_err(|e| format!("Failed to open file: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
     {
         let _ = path;
-        Err("Default app open is only implemented on Windows".into())
+        Err("Opening with default app is not supported on this OS".into())
     }
 }
 
-/// List available Windows drive roots (e.g. `C:\`, `D:\`).
+/// List available filesystem roots / mounted volumes across Windows, macOS, and Linux.
 pub fn list_drives() -> Vec<PathBuf> {
     let mut drives = Vec::new();
     #[cfg(target_os = "windows")]
@@ -61,17 +80,61 @@ pub fn list_drives() -> Vec<PathBuf> {
             }
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        drives.push(PathBuf::from("/"));
+        if let Ok(entries) = std::fs::read_dir("/Volumes") {
+            let mut vols: Vec<PathBuf> = entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .collect();
+            vols.sort();
+            drives.extend(vols);
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        drives.push(PathBuf::from("/"));
+        let user = std::env::var("USER").unwrap_or_default();
+        let mount_bases = [
+            PathBuf::from(format!("/media/{user}")),
+            PathBuf::from(format!("/run/media/{user}")),
+            PathBuf::from("/mnt"),
+        ];
+        for base in mount_bases {
+            if let Ok(entries) = std::fs::read_dir(base) {
+                let mut vols: Vec<PathBuf> = entries
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect();
+                vols.sort();
+                drives.extend(vols);
+            }
+        }
+    }
     if drives.is_empty() {
         drives.push(PathBuf::from("."));
     }
     drives
 }
 
+fn user_home_dir() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var("USERPROFILE").ok().map(PathBuf::from)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        std::env::var("HOME").ok().map(PathBuf::from)
+    }
+}
+
 /// Return default user directories (Desktop, Downloads, Documents, Home).
 pub fn default_favorites() -> Vec<(String, PathBuf)> {
     let mut list = Vec::new();
-    if let Ok(home) = std::env::var("USERPROFILE") {
-        let base = PathBuf::from(home);
+    if let Some(base) = user_home_dir() {
         for name in ["Desktop", "Downloads", "Documents"] {
             let p = base.join(name);
             if p.exists() {
@@ -83,7 +146,7 @@ pub fn default_favorites() -> Vec<(String, PathBuf)> {
     list
 }
 
-/// Check both classic HKCU and Windows 11 modern Sparse MSIX shell integration.
+/// Check OS shell / desktop integration status.
 pub fn shell_integration_status() -> ShellIntegrationStatus {
     ShellIntegrationStatus {
         classic_installed: is_context_menu_installed(),
@@ -99,7 +162,18 @@ pub fn is_context_menu_installed() -> bool {
             .output()
             .is_ok_and(|o| o.status.success())
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    {
+        linux_desktop_entry_path().is_some_and(|p| p.is_file())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Path::new("/Applications/OpenRAR.app").exists()
+            || std::env::current_exe()
+                .ok()
+                .is_some_and(|p| p.to_string_lossy().contains(".app/Contents/MacOS"))
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
     {
         false
     }
@@ -126,6 +200,27 @@ pub fn is_win11_modern_menu_installed() -> bool {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn linux_desktop_entry_path() -> Option<PathBuf> {
+    let base = std::env::var("XDG_DATA_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| user_home_dir().map(|h| h.join(".local/share")))?;
+    Some(base.join("applications").join("openrar.desktop"))
+}
+
+#[cfg(target_os = "linux")]
+fn linux_icon_path() -> Option<PathBuf> {
+    let base = std::env::var("XDG_DATA_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| user_home_dir().map(|h| h.join(".local/share")))?;
+    Some(base.join("icons/hicolor/256x256/apps/openrar.png"))
+}
+
+#[cfg(target_os = "windows")]
 fn reg_add(key: &str, value_name: Option<&str>, data: &str) -> Result<(), String> {
     let mut cmd = hidden_cmd("reg");
     cmd.arg("add").arg(key);
@@ -145,124 +240,133 @@ fn reg_add(key: &str, value_name: Option<&str>, data: &str) -> Result<(), String
     Ok(())
 }
 
+#[cfg(target_os = "windows")]
 fn reg_delete(key: &str) {
     let _ = hidden_cmd("reg").args(["delete", key, "/f"]).output();
 }
 
-/// Install BOTH classic HKCU right-click menu AND Windows 11 modern top-level `OpenRAR >` Sparse MSIX menu.
+/// Install OS shell / desktop integration for the given installation directory.
 pub fn install_context_menu_for_dir(install_dir: &Path) -> Result<ShellInstallReport, String> {
-    let exe = install_dir.join("openrar.exe");
-    let exe_str = exe.display().to_string();
-    let ico_path = install_dir.join("openrar.ico");
-    write_app_ico(&ico_path).map_err(|e| format!("Failed to write openrar.ico: {e}"))?;
-    let ico_str = ico_path.display().to_string();
+    #[cfg(target_os = "windows")]
+    {
+        let exe = install_dir.join("openrar.exe");
+        let exe_str = exe.display().to_string();
+        let ico_path = install_dir.join("openrar.ico");
+        let _ = write_app_ico(&ico_path);
+        let icon_val = if ico_path.is_file() {
+            ico_path.display().to_string()
+        } else {
+            format!("{exe_str},0")
+        };
 
-    // 1. Classic HKCU cascading menu (works on Windows 10 + Windows 11 "Show more options", zero admin)
-    for scope in [
-        r"HKCU\Software\Classes\*\shell\OpenRAR",
-        r"HKCU\Software\Classes\Directory\shell\OpenRAR",
-    ] {
-        reg_add(scope, Some("MUIVerb"), "OpenRAR")?;
-        reg_add(scope, Some("Icon"), &ico_str)?;
-        reg_add(scope, Some("SubCommands"), "")?;
+        // 1. Classic HKCU context menu (works on Windows 10 & Windows 11 with zero admin rights)
+        for root in [
+            r"HKCU\Software\Classes\*\shell\OpenRAR",
+            r"HKCU\Software\Classes\Directory\shell\OpenRAR",
+        ] {
+            reg_add(root, Some("MUIVerb"), "OpenRAR")?;
+            reg_add(root, Some("Icon"), &icon_val)?;
+            reg_add(root, Some("SubCommands"), "")?;
 
-        let add_dialog = format!(r"{scope}\shell\01_add_archive");
-        reg_add(&add_dialog, Some("MUIVerb"), "Add to archive...")?;
-        reg_add(&add_dialog, Some("Icon"), &ico_str)?;
-        reg_add(
-            &format!(r"{add_dialog}\command"),
-            None,
-            &format!("\"{exe_str}\" --add \"%1\""),
-        )?;
+            let items = [
+                ("01_AddArchive", "Add to archive...", format!("\"{exe_str}\" --add \"%1\"")),
+                ("02_QuickZip", "Add to ZIP here", format!("\"{exe_str}\" --quick-zip \"%1\"")),
+                ("03_Quick7z", "Add to 7Z here", format!("\"{exe_str}\" --quick-7z \"%1\"")),
+            ];
+            for (sub, label, cmd) in items {
+                let k = format!(r"{root}\shell\{sub}");
+                reg_add(&k, Some("MUIVerb"), label)?;
+                reg_add(&k, Some("Icon"), &icon_val)?;
+                reg_add(&format!(r"{k}\command"), None, &cmd)?;
+            }
+        }
 
-        let quick_zip = format!(r"{scope}\shell\02_quick_zip");
-        reg_add(&quick_zip, Some("MUIVerb"), "Add to \".zip\"")?;
-        reg_add(&quick_zip, Some("Icon"), &ico_str)?;
-        reg_add(
-            &format!(r"{quick_zip}\command"),
-            None,
-            &format!("\"{exe_str}\" --quick-zip \"%1\""),
-        )?;
+        for ext in ARCHIVE_EXTS {
+            let root = format!(r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract");
+            reg_add(&root, Some("MUIVerb"), "OpenRAR Archive")?;
+            reg_add(&root, Some("Icon"), &icon_val)?;
+            reg_add(&root, Some("SubCommands"), "")?;
 
-        let quick_7z = format!(r"{scope}\shell\03_quick_7z");
-        reg_add(&quick_7z, Some("MUIVerb"), "Add to \".7z\"")?;
-        reg_add(&quick_7z, Some("Icon"), &ico_str)?;
-        reg_add(
-            &format!(r"{quick_7z}\command"),
-            None,
-            &format!("\"{exe_str}\" --quick-7z \"%1\""),
-        )?;
+            let items = [
+                ("01_Open", "Open with OpenRAR", format!("\"{exe_str}\" \"%1\"")),
+                ("02_ExtractHere", "Extract Here", format!("\"{exe_str}\" --extract-here \"%1\"")),
+                ("03_ExtractFolder", "Extract to Subfolder", format!("\"{exe_str}\" --extract-folder \"%1\"")),
+                ("04_ExtractDialog", "Extract files...", format!("\"{exe_str}\" --extract-dialog \"%1\"")),
+                ("05_Test", "Test archive", format!("\"{exe_str}\" --test \"%1\"")),
+            ];
+            for (sub, label, cmd) in items {
+                let k = format!(r"{root}\shell\{sub}");
+                reg_add(&k, Some("MUIVerb"), label)?;
+                reg_add(&k, Some("Icon"), &icon_val)?;
+                reg_add(&format!(r"{k}\command"), None, &cmd)?;
+            }
+        }
 
-        let open_here = format!(r"{scope}\shell\04_open");
-        reg_add(&open_here, Some("MUIVerb"), "Open with OpenRAR")?;
-        reg_add(&open_here, Some("Icon"), &ico_str)?;
-        reg_add(
-            &format!(r"{open_here}\command"),
-            None,
-            &format!("\"{exe_str}\" \"%1\""),
-        )?;
+        let (win11_ok, win11_note) = register_win11_sparse_package(install_dir);
+
+        Ok(ShellInstallReport {
+            classic_ok: true,
+            win11_modern_ok: win11_ok,
+            win11_note,
+        })
     }
 
-    for ext in ARCHIVE_EXTS {
-        let base = format!(r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract");
-        reg_add(&base, Some("MUIVerb"), "OpenRAR Extract")?;
-        reg_add(&base, Some("Icon"), &ico_str)?;
-        reg_add(&base, Some("SubCommands"), "")?;
-
-        let ex_open = format!(r"{base}\shell\01_open");
-        reg_add(&ex_open, Some("MUIVerb"), "Open with OpenRAR")?;
-        reg_add(&ex_open, Some("Icon"), &ico_str)?;
-        reg_add(
-            &format!(r"{ex_open}\command"),
-            None,
-            &format!("\"{exe_str}\" \"%1\""),
-        )?;
-
-        let ex_to = format!(r"{base}\shell\02_extract_to");
-        reg_add(&ex_to, Some("MUIVerb"), "Extract files...")?;
-        reg_add(&ex_to, Some("Icon"), &ico_str)?;
-        reg_add(
-            &format!(r"{ex_to}\command"),
-            None,
-            &format!("\"{exe_str}\" --extract-dialog \"%1\""),
-        )?;
-
-        let ex_here = format!(r"{base}\shell\03_extract_here");
-        reg_add(&ex_here, Some("MUIVerb"), "Extract Here")?;
-        reg_add(&ex_here, Some("Icon"), &ico_str)?;
-        reg_add(
-            &format!(r"{ex_here}\command"),
-            None,
-            &format!("\"{exe_str}\" --extract-here \"%1\""),
-        )?;
-
-        let ex_folder = format!(r"{base}\shell\04_extract_folder");
-        reg_add(&ex_folder, Some("MUIVerb"), "Extract to subfolder")?;
-        reg_add(&ex_folder, Some("Icon"), &ico_str)?;
-        reg_add(
-            &format!(r"{ex_folder}\command"),
-            None,
-            &format!("\"{exe_str}\" --extract-folder \"%1\""),
-        )?;
+    #[cfg(target_os = "linux")]
+    {
+        let exe = install_dir.join("openrar");
+        let desktop_path = linux_desktop_entry_path()
+            .ok_or_else(|| "Cannot locate ~/.local/share/applications".to_string())?;
+        if let Some(parent) = desktop_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let icon_name = if let Some(ico_dst) = linux_icon_path() {
+            let _ = write_app_png(&ico_dst);
+            ico_dst.display().to_string()
+        } else {
+            "openrar".to_string()
+        };
+        let entry = format!(
+            "[Desktop Entry]\nType=Application\nName=OpenRAR\nComment=Fast open-source archive & file manager\nExec=\"{}\" %F\nIcon={}\nTerminal=false\nCategories=Utility;Archiving;Compression;\nMimeType=application/vnd.rar;application/x-rar-compressed;application/zip;application/x-7z-compressed;application/x-tar;application/gzip;application/x-compressed-tar;\n",
+            exe.display(),
+            icon_name
+        );
+        std::fs::write(&desktop_path, entry).map_err(|e| format!("Failed to write desktop file: {e}"))?;
+        let _ = hidden_cmd("update-desktop-database")
+            .arg(desktop_path.parent().unwrap_or_else(|| Path::new(".")))
+            .output();
+        Ok(ShellInstallReport {
+            classic_ok: true,
+            win11_modern_ok: false,
+            win11_note: Some(format!("Registered Linux desktop entry at {}", desktop_path.display())),
+        })
     }
 
-    // 2. Windows 11 Modern Top-Level Context Menu (Sparse MSIX + IExplorerCommand DLL)
-    let (win11_modern_ok, win11_note) = register_win11_sparse_package(install_dir);
+    #[cfg(target_os = "macos")]
+    {
+        let _ = install_dir;
+        Ok(ShellInstallReport {
+            classic_ok: is_context_menu_installed(),
+            win11_modern_ok: false,
+            win11_note: Some("macOS Finder Open With associations are registered automatically when OpenRAR.app is in /Applications.".into()),
+        })
+    }
 
-    Ok(ShellInstallReport {
-        classic_ok: true,
-        win11_modern_ok,
-        win11_note,
-    })
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        let _ = install_dir;
+        Err("Shell integration is not supported on this OS".into())
+    }
 }
 
 pub fn install_context_menu() -> Result<ShellInstallReport, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Cannot resolve openrar.exe: {e}"))?;
-    let dir = exe.parent().unwrap_or_else(|| Path::new("."));
+    let exe = std::env::current_exe().map_err(|e| format!("Cannot locate executable: {e}"))?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| "Cannot determine installation folder".to_string())?;
     install_context_menu_for_dir(dir)
 }
 
-/// Register the Windows 11 Sparse MSIX package (`AppxManifest.xml` or `OpenRARExtPackage.msix`).
+#[cfg(target_os = "windows")]
 fn register_win11_sparse_package(install_dir: &Path) -> (bool, Option<String>) {
     let dll = install_dir.join("openrar_ext.dll");
     let manifest = install_dir.join("shell_pkg").join("AppxManifest.xml");
@@ -271,19 +375,19 @@ fn register_win11_sparse_package(install_dir: &Path) -> (bool, Option<String>) {
     if !dll.is_file() {
         return (
             false,
-            Some("openrar_ext.dll not found next to openrar.exe (classic menu installed).".into()),
+            Some("openrar_ext.dll not found beside openrar.exe (classic menu installed).".into()),
         );
     }
 
     let ps_cmd = if manifest.is_file() {
         format!(
-            "Get-AppxPackage -Name 'OpenRAR.ShellExtension' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue; Add-AppxPackage -Register '{}' -ExternalLocation '{}'",
+            "$ErrorActionPreference='Stop'; Get-AppxPackage -Name 'OpenRAR.ShellExtension' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue; Add-AppxPackage -Register '{}' -ExternalLocation '{}'",
             manifest.display(),
             install_dir.display()
         )
     } else if msix.is_file() {
         format!(
-            "Get-AppxPackage -Name 'OpenRAR.ShellExtension' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue; Add-AppxPackage -Path '{}' -ExternalLocation '{}'",
+            "$ErrorActionPreference='Stop'; Get-AppxPackage -Name 'OpenRAR.ShellExtension' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue; Add-AppxPackage -Path '{}' -ExternalLocation '{}'",
             msix.display(),
             install_dir.display()
         )
@@ -314,67 +418,93 @@ fn register_win11_sparse_package(install_dir: &Path) -> (bool, Option<String>) {
     }
 }
 
-/// Remove BOTH classic HKCU and Windows 11 modern Sparse MSIX shell integration.
+/// Remove shell / desktop integration.
 pub fn uninstall_context_menu() {
-    reg_delete(r"HKCU\Software\Classes\*\shell\OpenRAR");
-    reg_delete(r"HKCU\Software\Classes\Directory\shell\OpenRAR");
-    for ext in ARCHIVE_EXTS {
-        reg_delete(&format!(
-            r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract"
-        ));
+    #[cfg(target_os = "windows")]
+    {
+        reg_delete(r"HKCU\Software\Classes\*\shell\OpenRAR");
+        reg_delete(r"HKCU\Software\Classes\Directory\shell\OpenRAR");
+        for ext in ARCHIVE_EXTS {
+            reg_delete(&format!(
+                r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract"
+            ));
+        }
+        let _ = hidden_cmd("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                "Get-AppxPackage -Name 'OpenRAR.ShellExtension' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue",
+            ])
+            .output();
     }
-    let _ = hidden_cmd("powershell")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-WindowStyle",
-            "Hidden",
-            "-Command",
-            "Get-AppxPackage -Name 'OpenRAR.ShellExtension' -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue",
-        ])
-        .output();
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(p) = linux_desktop_entry_path() {
+            let _ = std::fs::remove_file(&p);
+            if let Some(dir) = p.parent() {
+                let _ = hidden_cmd("update-desktop-database").arg(dir).output();
+            }
+        }
+        if let Some(ico) = linux_icon_path() {
+            let _ = std::fs::remove_file(ico);
+        }
+    }
 }
 
-/// Associate archive file extensions with OpenRAR per-user (HKCU).
+/// Associate archive file extensions with OpenRAR per-user (Windows HKCU).
 pub fn register_file_associations(install_dir: &Path) -> Result<(), String> {
-    let exe = install_dir.join("openrar.exe");
-    let ico = install_dir.join("openrar.ico");
-    let icon_val = if ico.is_file() {
-        format!("{},0", ico.display())
-    } else {
-        format!("{},0", exe.display())
-    };
+    #[cfg(target_os = "windows")]
+    {
+        let exe = install_dir.join("openrar.exe");
+        let ico = install_dir.join("openrar.ico");
+        let icon_val = if ico.is_file() {
+            format!("{},0", ico.display())
+        } else {
+            format!("{},0", exe.display())
+        };
 
-    reg_add(r"HKCU\Software\Classes\OpenRAR.Archive", None, "OpenRAR Archive")?;
-    reg_add(r"HKCU\Software\Classes\OpenRAR.Archive\DefaultIcon", None, &icon_val)?;
-    reg_add(
-        r"HKCU\Software\Classes\OpenRAR.Archive\shell\open\command",
-        None,
-        &format!("\"{}\" \"%1\"", exe.display()),
-    )?;
-
-    for ext in ARCHIVE_EXTS {
-        reg_add(&format!(r"HKCU\Software\Classes\{ext}"), None, "OpenRAR.Archive")?;
+        reg_add(r"HKCU\Software\Classes\OpenRAR.Archive", None, "OpenRAR Archive")?;
+        reg_add(r"HKCU\Software\Classes\OpenRAR.Archive\DefaultIcon", None, &icon_val)?;
         reg_add(
-            &format!(r"HKCU\Software\Classes\{ext}\OpenWithProgids"),
-            Some("OpenRAR.Archive"),
-            "",
+            r"HKCU\Software\Classes\OpenRAR.Archive\shell\open\command",
+            None,
+            &format!("\"{}\" \"%1\"", exe.display()),
         )?;
+
+        for ext in ARCHIVE_EXTS {
+            reg_add(&format!(r"HKCU\Software\Classes\{ext}"), None, "OpenRAR.Archive")?;
+            reg_add(
+                &format!(r"HKCU\Software\Classes\{ext}\OpenWithProgids"),
+                Some("OpenRAR.Archive"),
+                "",
+            )?;
+        }
+        Ok(())
     }
-    Ok(())
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = install_dir;
+        Ok(())
+    }
 }
 
 pub fn unregister_file_associations() {
-    reg_delete(r"HKCU\Software\Classes\OpenRAR.Archive");
-    for ext in ARCHIVE_EXTS {
-        let _ = hidden_cmd("reg")
-            .args([
-                "delete",
-                &format!(r"HKCU\Software\Classes\{ext}\OpenWithProgids"),
-                "/v",
-                "OpenRAR.Archive",
-                "/f",
-            ])
-            .output();
+    #[cfg(target_os = "windows")]
+    {
+        reg_delete(r"HKCU\Software\Classes\OpenRAR.Archive");
+        for ext in ARCHIVE_EXTS {
+            let _ = hidden_cmd("reg")
+                .args([
+                    "delete",
+                    &format!(r"HKCU\Software\Classes\{ext}\OpenWithProgids"),
+                    "/v",
+                    "OpenRAR.Archive",
+                    "/f",
+                ])
+                .output();
+        }
     }
 }

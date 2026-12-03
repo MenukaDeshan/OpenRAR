@@ -5,13 +5,13 @@
 <h1 align="center">OpenRAR</h1>
 
 <p align="center">
-  <strong>A minimal, fast, open-source Windows 11 Fluent-style WinRAR alternative built in Rust.</strong><br />
+  <strong>A minimal, fast, open-source Fluent-style WinRAR alternative built in Rust for Windows, macOS, and Linux.</strong><br />
   Zero nag screens. Native Windows 11 context menu. Standalone per-user installer.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.3.0-0078D4?style=flat-square" alt="Version v0.3.0" />
-  <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0FA97B?style=flat-square" alt="Windows 11 x64" />
+  <img src="https://img.shields.io/badge/version-v0.4.0-0078D4?style=flat-square" alt="Version v0.4.0" />
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-0FA97B?style=flat-square" alt="Windows, macOS, Linux" />
   <img src="https://img.shields.io/badge/language-Rust%202024-F26238?style=flat-square" alt="Rust 2024" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -30,7 +30,7 @@
   - Implements Windows 11 `IExplorerCommand` + `IEnumExplorerCommand` COM shell extension so **OpenRAR >** appears directly at the top level above *"Show more options"*
   - Context-aware actions: `Add to "<name>.zip"`, `Add to "<name>.7z"`, `Add to archive...`, `Extract Here`, `Extract to "<name>\"`, and `Test archive`
   - Also registers a per-user `HKCU\Software\Classes` classic context-menu fallback with zero Administrator privileges required
-- **Standalone Per-User Installer (`OpenRAR-x64-0.3.0-Setup.exe`)**
+- **Standalone Per-User Installer (`OpenRAR-x64-0.4.0-Setup.exe`)**
   - Single-screen Fluent setup binary bundling `openrar.exe`, `openrar-cli.exe`, `openrar_ext.dll`, `openrar.ico`, and Windows 11 Sparse MSIX package assets
   - Installs cleanly to `%LOCALAPPDATA%\Programs\OpenRAR` with Start Menu & Desktop shortcuts, optional archive file associations, user `PATH` integration, silent background registration (`CREATE_NO_WINDOW`), and full *Settings -> Installed Apps* uninstaller (`Uninstall.exe`)
 - **In-App Auto-Updater & CI Release Pipeline**
@@ -59,16 +59,37 @@
 
 ## Installation
 
-### Option 1: Standalone Windows Installer (Recommended)
+### Windows (x64 Standalone Installer)
 
-1. Download `OpenRAR-x64-0.3.0-Setup.exe` from the [Releases](../../releases) page.
+1. Download `OpenRAR-x64-0.4.0-Setup.exe` from the [Releases](../../releases) page.
 2. Optionally verify the checksum against `SHA256SUMS.txt`:
    ```powershell
-   Get-FileHash .\OpenRAR-x64-0.3.0-Setup.exe -Algorithm SHA256
+   Get-FileHash .\OpenRAR-x64-0.4.0-Setup.exe -Algorithm SHA256
    ```
-3. Run `OpenRAR-x64-0.3.0-Setup.exe` and click **Install**. No Administrator rights are required.
+3. Run `OpenRAR-x64-0.4.0-Setup.exe` and click **Install**. No Administrator rights are required.
 
 > **Windows 11 Top-Level Right-Click Menu Note:** Registering an unsigned Sparse MSIX shell extension requires Windows **Developer Mode** (*Settings -> System -> For developers*) or signing `OpenRARExtPackage.msix` with a trusted code-signing certificate. Even without Developer Mode, the classic right-click menu under *"Show more options"* works automatically.
+
+### macOS (Apple Silicon & Intel Universal)
+
+1. Download `OpenRAR-macOS-universal-0.4.0.dmg` from [Releases](../../releases).
+2. Open the `.dmg` and drag **OpenRAR.app** into **Applications**.
+3. If macOS Gatekeeper warns on an unsigned open-source build, run:
+   ```bash
+   xattr -cr /Applications/OpenRAR.app
+   ```
+
+### Linux (x64 `.deb` & portable `.tar.gz`)
+
+- **Debian / Ubuntu:**
+  ```bash
+  sudo apt install ./OpenRAR-linux-x64-0.4.0.deb
+  ```
+- **Fedora / Arch / Any distro:**
+  ```bash
+  tar -xzf OpenRAR-linux-x64-0.4.0.tar.gz
+  cd OpenRAR-0.4.0-linux-x64 && ./install.sh
+  ```
 
 ### Option 2: Build from Source
 
@@ -87,11 +108,11 @@ cargo test --workspace
 cargo run --release --bin openrar
 
 # Build all binaries, Win11 Sparse MSIX package, and standalone Setup.exe
-.\scripts\build-installer.ps1 -Version 0.3.0
+.\scripts\build-installer.ps1 -Version 0.4.0
 ```
 
 The standalone installer and checksum file are generated in `dist/`:
-- `dist\OpenRAR-x64-0.3.0-Setup.exe`
+- `dist\OpenRAR-x64-0.4.0-Setup.exe`
 - `dist\SHA256SUMS.txt`
 
 ---

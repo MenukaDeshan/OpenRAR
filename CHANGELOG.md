@@ -4,6 +4,19 @@ All notable changes to OpenRAR are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-03
+
+### Added
+- Full cross-platform support for **Windows**, **macOS (Apple Silicon + Intel Universal)**, and **Linux (x64)**.
+- Native OS shell integration in `src/shell.rs`: Windows Explorer (Win11 Sparse MSIX + HKCU), macOS Finder (`OpenRAR.app` bundle + `open` + `/Volumes`), and Linux desktop integration (`openrar.desktop` + `xdg-open` + `/media`/`/mnt`).
+- Cross-platform auto-updater in `src/updater.rs` using WinHTTP on Windows and `curl` on macOS/Linux, with OS-specific asset detection (`.exe`, `.dmg`, `.deb`/`.tar.gz`) and XDG/macOS `Application Support` config paths.
+- Multi-platform GitHub Actions release pipeline (`.github/workflows/release.yml`) building Windows `.exe`, macOS Universal `.dmg` + `.tar.gz`, and Linux `.deb` + `.tar.gz` with unified `SHA256SUMS.txt`.
+- Windows 11 / macOS / Linux showcase website under `docs/`.
+
+### Fixed
+- Replaced all missing Unicode UI glyphs with custom vector icons painted directly on `egui::Painter` (`src/icons.rs`), eliminating tofu boxes (`▯`) across all operating systems.
+- Preserved the default `MenukaDeshan/OpenRAR` update repository when `settings.ini` has a blank `repo=` field.
+- Fixed fresh-checkout `cargo test --workspace` compilation when `crates/openrar-setup/payload.zip` has not yet been generated.
 ## [0.3.0] - 2026-12-03
 
 ### Added

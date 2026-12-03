@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OpenRAR
+Comment=Fast, open-source archive and file manager
+Exec=openrar %F
+Icon=openrar
+Terminal=false
+Categories=Utility;Archiving;Compression;
+MimeType=application/vnd.rar;application/x-rar-compressed;application/zip;application/x-7z-compressed;application/x-tar;application/gzip;application/x-compressed-tar;

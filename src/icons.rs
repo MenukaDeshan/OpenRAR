@@ -447,6 +447,16 @@ fn paint_doc_icon(
 }
 
 /// Write the embedded multi-resolution Windows `.ico` (16/24/32/48/64/256) for Explorer context menus.
+/// Write the embedded OpenRAR PNG icon (used for Linux desktop integration).
+pub fn write_app_png(path: &Path) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut f = File::create(path)?;
+    f.write_all(EMBEDDED_LOGO_PNG)?;
+    Ok(())
+}
+
 pub fn write_app_ico(path: &Path) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

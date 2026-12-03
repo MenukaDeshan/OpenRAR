@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenRAR — Windows 11 Fluent archive manager in Rust</title>
-  <meta name="description" content="OpenRAR is a fast, open-source Windows 11 Fluent archive and file manager built in Rust. Native top-level right-click menu, standalone installer, and zero nag screens." />
+  <title>OpenRAR — Cross-platform Fluent archive manager in Rust</title>
+  <meta name="description" content="OpenRAR is a fast, open-source Fluent archive and file manager built in Rust for Windows, macOS, and Linux. Native desktop integration, CLI, and zero nag screens." />
   <link rel="icon" href="assets/openrar.ico" sizes="any" />
   <link rel="icon" href="assets/openrar-logo.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
@@ -34,7 +34,7 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
         </button>
-        <a class="btn btn-primary btn-sm" href="#download">Download v0.3.0</a>
+        <a class="btn btn-primary btn-sm" href="#download">Download v0.4.0</a>
       </div>
     </div>
   </header>
@@ -43,13 +43,13 @@
     <section class="hero">
       <div class="container">
         <div class="hero-copy">
-          <p class="hero-meta mono">v0.3.0 · Windows 11 x64 · Rust 2024 · MIT License</p>
-          <h1>Windows 11 archive management, without the nag screens</h1>
+          <p class="hero-meta mono">v0.4.0 · Windows · macOS Universal · Linux · Rust 2024 · MIT License</p>
+          <h1>Fast archive management for Windows, macOS, and Linux</h1>
           <p class="hero-sub">
-            OpenRAR pairs a native Rust archive engine with a Fluent Light and Dark interface, a top-level Windows 11 right-click menu, and a single 12.45 MB per-user installer.
+            OpenRAR pairs a native Rust archive engine with a crisp Fluent Light and Dark interface, native OS integration, and zero nag screens.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#download">Download Setup (12.45 MB)</a>
+            <a class="btn btn-primary" href="#download">Download v0.4.0</a>
             <a class="btn btn-secondary" href="https://github.com/MenukaDeshan/OpenRAR" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
           </div>
         </div>
@@ -374,28 +374,32 @@
             <div class="download-brand">
               <img src="assets/openrar-logo.svg" alt="" width="40" height="40" />
               <div>
-                <h2>OpenRAR v0.3.0 for Windows x64</h2>
-                <p class="muted">Standalone Fluent installer · Includes GUI, CLI, shell extension, and uninstaller</p>
+                <h2>OpenRAR v0.4.0 for Windows, macOS &amp; Linux</h2>
+                <p class="muted">Native packages · Windows Setup.exe · macOS Universal DMG · Linux .deb &amp; .tar.gz</p>
               </div>
             </div>
             <div class="download-actions">
-              <a class="btn btn-primary" href="https://github.com/MenukaDeshan/OpenRAR/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">Download from GitHub Releases</a>
-              <button type="button" class="btn btn-secondary" id="copyShaBtn">Copy SHA-256</button>
+              <a class="btn btn-primary" href="https://github.com/MenukaDeshan/OpenRAR/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">Download from GitHub Releases</a>
+              <button type="button" class="btn btn-secondary" id="copyShaBtn">Copy verify cmd</button>
             </div>
           </div>
 
           <div class="checksum-box">
             <div class="checksum-row">
-              <span class="checksum-label">File</span>
-              <code class="mono">OpenRAR-x64-0.3.0-Setup.exe (12.45 MB)</code>
+              <span class="checksum-label">Windows</span>
+              <code class="mono">OpenRAR-x64-0.4.0-Setup.exe (Win11 Shell Extension + CLI + Uninstaller)</code>
             </div>
             <div class="checksum-row">
-              <span class="checksum-label">SHA-256</span>
-              <code class="mono" id="shaValue">02760b693e91012b8143c9c34788cce469b52230cb0cead0b1142d6a987cb7b2</code>
+              <span class="checksum-label">macOS</span>
+              <code class="mono">OpenRAR-macOS-universal-0.4.0.dmg (Apple Silicon &amp; Intel .app)</code>
+            </div>
+            <div class="checksum-row">
+              <span class="checksum-label">Linux</span>
+              <code class="mono">OpenRAR-linux-x64-0.4.0.deb &amp; OpenRAR-linux-x64-0.4.0.tar.gz</code>
             </div>
             <div class="checksum-row">
               <span class="checksum-label">Verify</span>
-              <code class="mono">Get-FileHash .\OpenRAR-x64-0.3.0-Setup.exe -Algorithm SHA256</code>
+              <code class="mono" id="shaValue">sha256sum -c SHA256SUMS.txt</code>
             </div>
           </div>
 

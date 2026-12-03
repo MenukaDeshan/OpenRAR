@@ -1,4 +1,4 @@
-name: Release & Auto-Update Push
+name: Release & Auto-Update Push (Windows, macOS, Linux)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version without v prefix (e.g. 0.3.1)"
+        description: "Release version without v prefix (e.g. 0.4.0)"
         required: false
         type: string
 
@@ -24,48 +24,211 @@ jobs:
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Determine release version & repo
+      - name: Determine release version
         id: meta
         shell: pwsh
         run: |
           $ver = if ("${{ inputs.version }}" -ne "") { "${{ inputs.version }}" } else { "${{ github.ref_name }}".TrimStart("v") }
           echo "version=$ver" >> $env:GITHUB_OUTPUT
-          echo "tag=v$ver" >> $env:GITHUB_OUTPUT
 
-      - name: Run unit tests
+      - name: Run unit tests (Windows)
         run: cargo test --workspace
 
-      - name: Build OpenRAR binaries, Win11 shell extension & standalone installer
+      - name: Build Windows binaries, Win11 shell extension & standalone installer
         shell: powershell
         env:
           OPENRAR_UPDATE_REPO: ${{ github.repository }}
         run: |
           .\scripts\build-installer.ps1 -Version "${{ steps.meta.outputs.version }}"
 
-      - name: Generate SHA256SUMS.txt and latest.json
-        shell: pwsh
-        run: |
-          $ver = "${{ steps.meta.outputs.version }}"
-          $tag = "${{ steps.meta.outputs.tag }}"
-          $setup = "dist\OpenRAR-x64-$ver-Setup.exe"
-          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-          "$hash  OpenRAR-x64-$ver-Setup.exe" | Set-Content -Encoding ascii "dist\SHA256SUMS.txt"
-          $latest = @{
-            version = $ver
-            tag_name = $tag
-            download_url = "https://github.com/${{ github.repository }}/releases/download/$tag/OpenRAR-x64-$ver-Setup.exe"
-            sha256 = $hash
-            notes = "OpenRAR $tag Windows x64 release."
-          } | ConvertTo-Json
-          $latest | Set-Content -Encoding utf8 "dist\latest.json"
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: dist/OpenRAR-x64-*-Setup.exe
 
-      - name: Publish GitHub Release (pushes update to all OpenRAR clients)
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable (Apple Silicon + Intel)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Determine release version
+        id: meta
+        run: |
+          VER="${{ inputs.version }}"
+          if [ -z "$VER" ]; then VER="${GITHUB_REF_NAME#v}"; fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests (macOS)
+        run: cargo test --workspace
+
+      - name: Build Universal macOS binaries (arm64 + x86_64)
+        env:
+          OPENRAR_UPDATE_REPO: ${{ github.repository }}
+        run: |
+          cargo build --release --target aarch64-apple-darwin --bin openrar --bin openrar-cli
+          cargo build --release --target x86_64-apple-darwin --bin openrar --bin openrar-cli
+
+      - name: Package OpenRAR.app, DMG, and tarball
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          mkdir -p dist dmg_stage/OpenRAR.app/Contents/MacOS dmg_stage/OpenRAR.app/Contents/Resources
+
+          lipo -create \
+            target/aarch64-apple-darwin/release/openrar \
+            target/x86_64-apple-darwin/release/openrar \
+            -output dmg_stage/OpenRAR.app/Contents/MacOS/openrar
+          lipo -create \
+            target/aarch64-apple-darwin/release/openrar-cli \
+            target/x86_64-apple-darwin/release/openrar-cli \
+            -output dmg_stage/OpenRAR.app/Contents/MacOS/openrar-cli
+          chmod +x dmg_stage/OpenRAR.app/Contents/MacOS/openrar dmg_stage/OpenRAR.app/Contents/MacOS/openrar-cli
+
+          sed "s/<string>0\.4\.0<\/string>/<string>${VER}<\/string>/g" packaging/macos/Info.plist \
+            > dmg_stage/OpenRAR.app/Contents/Info.plist
+
+          mkdir -p AppIcon.iconset
+          for sz in 16 32 128 256 512; do
+            sips -z "$sz" "$sz" assets/openrar-logo.png --out "AppIcon.iconset/icon_${sz}x${sz}.png" >/dev/null
+            dbl=$((sz * 2))
+            sips -z "$dbl" "$dbl" assets/openrar-logo.png --out "AppIcon.iconset/icon_${sz}x${sz}@2x.png" >/dev/null
+          done
+          iconutil -c icns AppIcon.iconset -o dmg_stage/OpenRAR.app/Contents/Resources/AppIcon.icns
+
+          codesign --force --deep --sign - dmg_stage/OpenRAR.app
+          ln -s /Applications dmg_stage/Applications
+
+          hdiutil create \
+            -volname "OpenRAR ${VER}" \
+            -srcfolder dmg_stage \
+            -ov -format UDZO \
+            "dist/OpenRAR-macOS-universal-${VER}.dmg"
+
+          tar -czf "dist/OpenRAR-macOS-universal-${VER}.tar.gz" -C dmg_stage OpenRAR.app
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifacts
+          path: |
+            dist/OpenRAR-macOS-universal-*.dmg
+            dist/OpenRAR-macOS-universal-*.tar.gz
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux GUI & build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev pkg-config g++
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Determine release version
+        id: meta
+        run: |
+          VER="${{ inputs.version }}"
+          if [ -z "$VER" ]; then VER="${GITHUB_REF_NAME#v}"; fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests (Linux)
+        run: cargo test --workspace
+
+      - name: Build Linux x64 binaries
+        env:
+          OPENRAR_UPDATE_REPO: ${{ github.repository }}
+        run: |
+          cargo build --release --bin openrar --bin openrar-cli
+
+      - name: Package Linux .deb and .tar.gz
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          mkdir -p dist
+
+          # 1. Debian/Ubuntu .deb package
+          DEB_DIR="deb_stage/openrar_${VER}_amd64"
+          mkdir -p "$DEB_DIR/DEBIAN" "$DEB_DIR/usr/bin" "$DEB_DIR/usr/share/applications" "$DEB_DIR/usr/share/icons/hicolor/256x256/apps"
+          install -m 755 target/release/openrar "$DEB_DIR/usr/bin/openrar"
+          install -m 755 target/release/openrar-cli "$DEB_DIR/usr/bin/openrar-cli"
+          install -m 644 packaging/linux/openrar.desktop "$DEB_DIR/usr/share/applications/openrar.desktop"
+          install -m 644 assets/openrar-logo.png "$DEB_DIR/usr/share/icons/hicolor/256x256/apps/openrar.png"
+          printf '%s\n' \
+            "Package: openrar" \
+            "Version: ${VER}" \
+            "Section: utils" \
+            "Priority: optional" \
+            "Architecture: amd64" \
+            "Depends: libgtk-3-0, libxkbcommon0" \
+            "Maintainer: Menuka Deshan <dextermd0@gmail.com>" \
+            "Description: Minimal, fast, open-source Fluent archive and file manager built in Rust" \
+            > "$DEB_DIR/DEBIAN/control"
+          dpkg-deb --build "$DEB_DIR" "dist/OpenRAR-linux-x64-${VER}.deb"
+
+          # 2. Portable Linux tarball with install.sh
+          TAR_DIR="tar_stage/OpenRAR-${VER}-linux-x64"
+          mkdir -p "$TAR_DIR"
+          install -m 755 target/release/openrar "$TAR_DIR/openrar"
+          install -m 755 target/release/openrar-cli "$TAR_DIR/openrar-cli"
+          install -m 644 packaging/linux/openrar.desktop "$TAR_DIR/openrar.desktop"
+          install -m 644 assets/openrar-logo.png "$TAR_DIR/openrar.png"
+          install -m 755 packaging/linux/install.sh "$TAR_DIR/install.sh"
+          tar -czf "dist/OpenRAR-linux-x64-${VER}.tar.gz" -C tar_stage "OpenRAR-${VER}-linux-x64"
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: |
+            dist/OpenRAR-linux-x64-*.deb
+            dist/OpenRAR-linux-x64-*.tar.gz
+
+  publish-release:
+    needs: [build-windows, build-macos, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Determine release version
+        id: meta
+        run: |
+          VER="${{ inputs.version }}"
+          if [ -z "$VER" ]; then VER="${GITHUB_REF_NAME#v}"; fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate unified SHA256SUMS.txt and latest.json
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          TAG="${{ steps.meta.outputs.tag }}"
+          REPO="${{ github.repository }}"
+          cd dist
+          sha256sum OpenRAR-* > SHA256SUMS.txt
+          WIN_SHA=$(grep "Setup.exe" SHA256SUMS.txt | awk '{print $1}')
+          printf '{\n  "version": "%s",\n  "tag_name": "%s",\n  "download_url": "https://github.com/%s/releases/download/%s/OpenRAR-x64-%s-Setup.exe",\n  "macos_url": "https://github.com/%s/releases/download/%s/OpenRAR-macOS-universal-%s.dmg",\n  "linux_deb_url": "https://github.com/%s/releases/download/%s/OpenRAR-linux-x64-%s.deb",\n  "linux_tar_url": "https://github.com/%s/releases/download/%s/OpenRAR-linux-x64-%s.tar.gz",\n  "sha256": "%s",\n  "notes": "OpenRAR %s cross-platform release (Windows x64, macOS Universal, Linux x64)."\n}\n' \
+            "$VER" "$TAG" "$REPO" "$TAG" "$VER" "$REPO" "$TAG" "$VER" "$REPO" "$TAG" "$VER" "$REPO" "$TAG" "$VER" "$WIN_SHA" "$TAG" \
+            > latest.json
+
+      - name: Publish GitHub Release (Windows, macOS & Linux)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: OpenRAR ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
           files: |
-            dist/OpenRAR-x64-*-Setup.exe
+            dist/OpenRAR-*
             dist/SHA256SUMS.txt
             dist/latest.json

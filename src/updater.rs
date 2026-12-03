@@ -49,10 +49,33 @@ pub enum UpdateCheckOutcome {
 }
 
 pub fn settings_path() -> PathBuf {
-    let base = std::env::var("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("."));
-    base.join("OpenRAR").join("settings.ini")
+    #[cfg(target_os = "windows")]
+    {
+        let base = std::env::var("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from("."));
+        base.join("OpenRAR").join("settings.ini")
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let home = std::env::var("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from("."));
+        home.join("Library")
+            .join("Application Support")
+            .join("OpenRAR")
+            .join("settings.ini")
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let base = std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".config")))
+            .unwrap_or_else(|| PathBuf::from("."));
+        base.join("openrar").join("settings.ini")
+    }
 }
 
 pub fn load_settings() -> UpdateSettings {
@@ -146,10 +169,19 @@ pub fn download_update<F>(
 where
     F: FnMut(ProgressUpdate),
 {
-    let dest = std::env::temp_dir().join(format!(
-        "OpenRAR-x64-{}-Setup.exe",
-        info.version.trim_start_matches(['v', 'V'])
-    ));
+    let asset_name = info
+        .download_url
+        .rsplit('/')
+        .next()
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .unwrap_or_else(|| {
+            format!(
+                "OpenRAR-x64-{}-Setup.exe",
+                info.version.trim_start_matches(['v', 'V'])
+            )
+        });
+    let dest = std::env::temp_dir().join(asset_name);
     http_download_file(&info.download_url, &dest, control, &mut on_progress)?;
 
     // Optional SHA-256 verification
@@ -191,18 +223,38 @@ where
     Ok(dest)
 }
 
-/// Launch the downloaded setup installer in silent/update mode targeting the current install dir.
-pub fn launch_update_installer(setup_exe: &Path) -> Result<(), String> {
-    let cur_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| PathBuf::from("."));
+/// Launch the downloaded platform update package (Setup.exe on Windows, DMG on macOS, package/folder on Linux).
+pub fn launch_update_installer(downloaded: &Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let cur_dir = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| PathBuf::from("."));
 
-    Command::new(setup_exe)
-        .args(["--update", "--install-dir", &cur_dir.display().to_string()])
-        .spawn()
-        .map_err(|e| format!("Failed to launch update installer: {e}"))?;
-    Ok(())
+        Command::new(downloaded)
+            .args(["--update", "--install-dir", &cur_dir.display().to_string()])
+            .spawn()
+            .map_err(|e| format!("Failed to launch update installer: {e}"))?;
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(downloaded)
+            .spawn()
+            .map_err(|e| format!("Failed to open macOS update disk image: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let target = downloaded.parent().unwrap_or(downloaded);
+        Command::new("xdg-open")
+            .arg(target)
+            .spawn()
+            .map_err(|e| format!("Failed to open downloaded update folder: {e}"))?;
+        Ok(())
+    }
 }
 
 /// Parse either a GitHub Releases API JSON payload or a simple `latest.json` manifest.
@@ -226,14 +278,7 @@ pub fn parse_update_payload(json: &str, source_url: &str) -> Result<UpdateInfo, 
 
     if download_url.is_none() {
         let urls = extract_all_json_strings(json, "browser_download_url");
-        download_url = urls
-            .iter()
-            .find(|u| {
-                let l = u.to_lowercase();
-                l.ends_with(".exe") && l.contains("setup")
-            })
-            .or_else(|| urls.iter().find(|u| u.to_lowercase().ends_with(".exe")))
-            .cloned();
+        download_url = select_platform_asset(&urls, std::env::consts::OS);
         if sha256_url.is_none() {
             sha256_url = urls
                 .iter()
@@ -243,7 +288,10 @@ pub fn parse_update_payload(json: &str, source_url: &str) -> Result<UpdateInfo, 
     }
 
     let download_url = download_url.ok_or_else(|| {
-        format!("Release {version} has no Windows installer (.exe) asset attached.")
+        format!(
+            "Release {version} has no {} package asset attached.",
+            std::env::consts::OS
+        )
     })?;
 
     Ok(UpdateInfo {
@@ -541,22 +589,124 @@ where
     Ok(())
 }
 
+pub fn select_platform_asset(urls: &[String], os: &str) -> Option<String> {
+    match os {
+        "windows" => urls
+            .iter()
+            .find(|u| {
+                let l = u.to_lowercase();
+                l.ends_with(".exe") && l.contains("setup")
+            })
+            .or_else(|| urls.iter().find(|u| u.to_lowercase().ends_with(".exe")))
+            .cloned(),
+        "macos" => urls
+            .iter()
+            .find(|u| {
+                let l = u.to_lowercase();
+                l.ends_with(".dmg") && l.contains("universal")
+            })
+            .or_else(|| urls.iter().find(|u| u.to_lowercase().ends_with(".dmg")))
+            .or_else(|| {
+                urls.iter().find(|u| {
+                    let l = u.to_lowercase();
+                    l.contains("macos") && l.ends_with(".tar.gz")
+                })
+            })
+            .cloned(),
+        "linux" => urls
+            .iter()
+            .find(|u| {
+                let l = u.to_lowercase();
+                l.ends_with(".deb")
+            })
+            .or_else(|| {
+                urls.iter().find(|u| {
+                    let l = u.to_lowercase();
+                    l.contains("linux") && l.ends_with(".tar.gz")
+                })
+            })
+            .cloned(),
+        _ => None,
+    }
+}
+
 #[cfg(not(target_os = "windows"))]
-fn http_get_text(_url: &str) -> Result<String, String> {
-    Err("Updater HTTP is only implemented on Windows".into())
+fn http_get_text(url: &str) -> Result<String, String> {
+    let accept = if url.contains("api.github.com") {
+        "Accept: application/vnd.github+json"
+    } else {
+        "Accept: */*"
+    };
+    let out = Command::new("curl")
+        .args([
+            "-fsSL",
+            "-A",
+            &format!("OpenRAR/{APP_VERSION}"),
+            "-H",
+            accept,
+            url,
+        ])
+        .output()
+        .map_err(|e| format!("Failed to invoke curl: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() {
+            format!("HTTP request failed (curl exit {})", out.status)
+        } else {
+            err
+        });
+    }
+    String::from_utf8(out.stdout).map_err(|e| format!("Invalid UTF-8 response: {e}"))
 }
 
 #[cfg(not(target_os = "windows"))]
 fn http_download_file<F>(
-    _url: &str,
-    _dest: &Path,
-    _control: &TaskControl,
-    _on_progress: &mut F,
+    url: &str,
+    dest: &Path,
+    control: &TaskControl,
+    on_progress: &mut F,
 ) -> Result<(), String>
 where
     F: FnMut(ProgressUpdate),
 {
-    Err("Updater HTTP is only implemented on Windows".into())
+    if control.is_cancelled() {
+        return Err("Download cancelled".into());
+    }
+    let name = dest
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "update-package".into());
+    on_progress(ProgressUpdate {
+        done: 0,
+        total: 100,
+        current: name.clone(),
+    });
+    let out = Command::new("curl")
+        .args([
+            "-fsSL",
+            "-A",
+            &format!("OpenRAR/{APP_VERSION}"),
+            "-o",
+            &dest.display().to_string(),
+            url,
+        ])
+        .output()
+        .map_err(|e| format!("Failed to invoke curl: {e}"))?;
+    if !out.status.success() {
+        let _ = fs::remove_file(dest);
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() {
+            format!("Download failed (curl exit {})", out.status)
+        } else {
+            err
+        });
+    }
+    on_progress(ProgressUpdate {
+        done: 100,
+        total: 100,
+        current: name,
+    });
+    Ok(())
 }
 
 #[cfg(test)]
@@ -595,6 +745,19 @@ mod tests {
         let cfg = UpdateSettings::default();
         assert!(cfg.auto_check);
         assert_eq!(cfg.repo, "MenukaDeshan/OpenRAR");
+    }
+
+    #[test]
+    fn selects_platform_specific_release_assets() {
+        let assets = vec![
+            "https://github.com/MenukaDeshan/OpenRAR/releases/download/v0.4.0/OpenRAR-x64-0.4.0-Setup.exe".to_string(),
+            "https://github.com/MenukaDeshan/OpenRAR/releases/download/v0.4.0/OpenRAR-macOS-universal-0.4.0.dmg".to_string(),
+            "https://github.com/MenukaDeshan/OpenRAR/releases/download/v0.4.0/OpenRAR-linux-x64-0.4.0.deb".to_string(),
+            "https://github.com/MenukaDeshan/OpenRAR/releases/download/v0.4.0/OpenRAR-linux-x64-0.4.0.tar.gz".to_string(),
+        ];
+        assert!(select_platform_asset(&assets, "windows").unwrap().ends_with("-Setup.exe"));
+        assert!(select_platform_asset(&assets, "macos").unwrap().ends_with(".dmg"));
+        assert!(select_platform_asset(&assets, "linux").unwrap().ends_with(".deb"));
     }
 
     #[test]

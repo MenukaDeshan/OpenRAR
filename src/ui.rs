@@ -342,7 +342,7 @@ impl OpenRarApp {
             .or_else(|| favorites.first())
             .map(|(_, p)| p.clone())
             .or_else(|| std::env::current_dir().ok())
-            .unwrap_or_else(|| PathBuf::from("C:\\"));
+            .unwrap_or_else(|| if cfg!(windows) { PathBuf::from("C:\\") } else { PathBuf::from("/") });
 
         let mut app = Self {
             dark_mode: false, // Fluent Light default matching the clean Windows 11 design
@@ -2112,7 +2112,7 @@ impl OpenRarApp {
                             ui.close();
                             self.show_update_modal = true;
                         }
-                        if ui.button("Windows Context Menu…").clicked() {
+                        let shell_lbl = if cfg!(windows) { "Windows Context Menu…" } else { "Desktop Integration…" }; if ui.button(shell_lbl).clicked() {
                             ui.close();
                             self.shell_status = shell_integration_status();
                             self.show_shell_modal = true;
@@ -2408,19 +2408,38 @@ impl OpenRarApp {
         let p = self.palette();
         match self.location.clone() {
             BrowserLocation::Local(dir) => {
-                let mut accum = PathBuf::new();
+                let is_unix_root = !cfg!(windows) && dir.is_absolute();
+                let mut accum = if is_unix_root {
+                    PathBuf::from("/")
+                } else {
+                    PathBuf::new()
+                };
                 let comps: Vec<String> = dir
                     .components()
                     .map(|c| c.as_os_str().to_string_lossy().to_string())
                     .filter(|s| s != "\\" && s != "/")
                     .collect();
+                if is_unix_root {
+                    let root_is_last = comps.is_empty();
+                    let mut rt = RichText::new("/").size(12.5).color(if root_is_last {
+                        p.text
+                    } else {
+                        p.muted
+                    });
+                    if root_is_last {
+                        rt = rt.strong();
+                    }
+                    if ui.add(egui::Button::new(rt).frame(false)).clicked() && !root_is_last {
+                        self.navigate_local(PathBuf::from("/"), true);
+                    }
+                }
                 for (i, part) in comps.iter().enumerate() {
                     if i == 0 && part.ends_with(':') {
                         accum.push(format!("{part}\\"));
                     } else {
                         accum.push(part);
                     }
-                    if i > 0 {
+                    if i > 0 || is_unix_root {
                         paint_inline_icon(ui, UiIcon::ChevronRight, 11.0, p.muted);
                     }
                     let is_last = i + 1 == comps.len();
