@@ -597,11 +597,14 @@ fn run_install(
     // Save initial auto-update setting if no settings.ini exists yet
     if let Ok(appdata) = std::env::var("APPDATA") {
         let cfg_path = PathBuf::from(appdata).join("OpenRAR").join("settings.ini");
+        let default_repo = match option_env!("OPENRAR_UPDATE_REPO") {
+            Some(v) if !v.is_empty() => v,
+            _ => "MenukaDeshan/OpenRAR",
+        };
         if !cfg_path.exists() {
             if let Some(p) = cfg_path.parent() {
                 let _ = fs::create_dir_all(p);
             }
-            let default_repo = option_env!("OPENRAR_UPDATE_REPO").unwrap_or("");
             let _ = fs::write(
                 &cfg_path,
                 format!(
@@ -609,6 +612,24 @@ fn run_install(
                     opts.auto_updates, default_repo
                 ),
             );
+        } else if let Ok(existing) = fs::read_to_string(&cfg_path) {
+            if existing.lines().any(|l| l.trim() == "repo=")
+                && existing.lines().all(|l| !l.trim().starts_with("feed_url=http"))
+            {
+                let updated = existing
+                    .lines()
+                    .map(|l| {
+                        if l.trim() == "repo=" {
+                            format!("repo={default_repo}")
+                        } else {
+                            l.to_string()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    + "\n";
+                let _ = fs::write(&cfg_path, updated);
+            }
         }
     }
 

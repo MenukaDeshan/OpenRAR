@@ -70,7 +70,11 @@ pub fn load_settings() -> UpdateSettings {
             let val = v.trim();
             match key {
                 "auto_check" => cfg.auto_check = val.eq_ignore_ascii_case("true") || val == "1",
-                "repo" => cfg.repo = val.to_string(),
+                "repo" => {
+                    if !val.is_empty() {
+                        cfg.repo = val.to_string();
+                    }
+                }
                 "feed_url" => cfg.feed_url = val.to_string(),
                 _ => {}
             }
@@ -431,7 +435,12 @@ where
             return Err("WinHttpOpenRequest failed".into());
         }
 
-        let headers = to_wide("Accept: application/vnd.github+json\r\n");
+        let accept = if url.contains("api.github.com") {
+            "Accept: application/vnd.github+json\r\n"
+        } else {
+            "Accept: */*\r\n"
+        };
+        let headers = to_wide(accept);
         let send_res = WinHttpSendRequest(
             req,
             Some(&headers[..headers.len() - 1]),
@@ -579,5 +588,27 @@ mod tests {
         assert!(info.download_url.ends_with("OpenRAR-x64-0.4.0-Setup.exe"));
         assert!(info.sha256_url.unwrap().ends_with("SHA256SUMS.txt"));
         assert!(info.notes.contains("Added Win11 menu"));
+    }
+
+    #[test]
+    fn default_repo_is_configured() {
+        let cfg = UpdateSettings::default();
+        assert!(cfg.auto_check);
+        assert_eq!(cfg.repo, "MenukaDeshan/OpenRAR");
+    }
+
+    #[test]
+    #[ignore]
+    fn live_github_update_check_works() {
+        let cfg = load_settings();
+        assert_eq!(cfg.repo, "MenukaDeshan/OpenRAR");
+        let outcome = check_for_updates(&cfg).expect("live WinHTTP check should succeed");
+        match outcome {
+            UpdateCheckOutcome::UpToDate(v) => println!("LIVE_CHECK_OK: UpToDate({v})"),
+            UpdateCheckOutcome::Available(info) => {
+                println!("LIVE_CHECK_OK: Available({}) -> {}", info.version, info.download_url);
+            }
+            UpdateCheckOutcome::NotConfigured => panic!("unexpected NotConfigured"),
+        }
     }
 }

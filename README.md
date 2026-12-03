@@ -155,7 +155,7 @@ To bump the version across all workspace crates and `AppxManifest.xml`, run test
 .\scripts\push-update.ps1 -Version 0.3.1
 ```
 
-> **Private Repository Note:** Unauthenticated in-app update checks against the GitHub Releases API require a public repository or a custom `latest.json` feed URL configured under `Options -> Auto-Update Settings...`.
+> **Auto-Updates:** OpenRAR checks `MenukaDeshan/OpenRAR` releases automatically on startup (`Options -> Auto-Update Settings...`) and verifies every downloaded installer against `SHA256SUMS.txt`.
 
 ---
 
