@@ -4020,14 +4020,64 @@ impl OpenRarApp {
         let mut start_check = false;
         let mut start_download: Option<UpdateInfo> = None;
 
-        egui::Window::new("OpenRAR Auto-Update")
+        egui::Window::new("OpenRAR Updates & About")
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .fixed_size(Vec2::new(460.0, 0.0))
+            .fixed_size(Vec2::new(430.0, 0.0))
             .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    if let Some(tex) = &self.logo_texture {
+                        ui.image(egui::load::SizedTexture::new(tex.id(), Vec2::new(44.0, 44.0)));
+                    }
+                    ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new(format!("OpenRAR v{APP_VERSION}"))
+                                .size(15.5)
+                                .strong()
+                                .color(p.text),
+                        );
+                        ui.label(
+                            RichText::new("Fast, open-source Fluent archive & file manager built in Rust.")
+                                .size(11.5)
+                                .color(p.muted),
+                        );
+                    });
+                });
+
+                ui.add_space(6.0);
+                Frame::new()
+                    .fill(p.zebra)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(CornerRadius::same(7))
+                    .inner_margin(Margin::same(8))
+                    .show(ui, |ui| {
+                        ui.label(
+                            RichText::new("About")
+                                .size(12.0)
+                                .strong()
+                                .color(p.text),
+                        );
+                        ui.label(
+                            RichText::new("Formats: RAR (RAR4/5) · ZIP · 7Z · TAR · TAR.GZ · GZ")
+                                .size(11.5)
+                                .color(p.muted),
+                        );
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("License: MIT  ·  ").size(11.5).color(p.muted));
+                            ui.hyperlink_to(
+                                RichText::new("GitHub Repository").size(11.5),
+                                "https://github.com/MenukaDeshan/OpenRAR",
+                            );
+                        });
+                    });
+
+                ui.add_space(8.0);
+                ui.separator();
+                ui.add_space(6.0);
+
                 ui.label(
-                    RichText::new(format!("Installed version: v{APP_VERSION}"))
+                    RichText::new("Updates")
                         .size(12.5)
                         .strong()
                         .color(p.text),
@@ -4035,36 +4085,19 @@ impl OpenRarApp {
                 if let Some(msg) = &self.update_status_msg {
                     ui.label(RichText::new(msg).size(12.0).color(p.accent));
                 }
-                ui.add_space(8.0);
-                ui.checkbox(
-                    &mut self.update_settings.auto_check,
-                    "Check for updates automatically on startup",
-                );
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new("GitHub release repository (e.g. username/OpenRAR)")
-                        .size(11.5)
-                        .color(p.muted),
-                );
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.update_settings.repo)
-                        .hint_text("owner/OpenRAR")
-                        .desired_width(f32::INFINITY),
-                );
                 ui.add_space(4.0);
-                ui.label(
-                    RichText::new("Or custom latest.json URL (optional)")
-                        .size(11.5)
-                        .color(p.muted),
-                );
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.update_settings.feed_url)
-                        .hint_text("https://example.com/openrar/latest.json")
-                        .desired_width(f32::INFINITY),
-                );
+                if ui
+                    .checkbox(
+                        &mut self.update_settings.auto_check,
+                        "Check for updates automatically on startup",
+                    )
+                    .changed()
+                {
+                    let _ = save_settings(&self.update_settings);
+                }
 
                 if let Some(info) = &self.update_available {
-                    ui.add_space(10.0);
+                    ui.add_space(8.0);
                     Frame::new()
                         .fill(p.zebra)
                         .stroke(Stroke::new(1.0, p.border))
@@ -4101,12 +4134,6 @@ impl OpenRarApp {
                     {
                         let _ = save_settings(&self.update_settings);
                         start_check = true;
-                    }
-                    if ui.button("Save").clicked() {
-                        match save_settings(&self.update_settings) {
-                            Ok(()) => self.set_toast(ToastKind::Success, "Update settings saved."),
-                            Err(e) => self.set_toast(ToastKind::Error, e),
-                        }
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui.button("Close").clicked() {
@@ -4235,8 +4262,8 @@ impl OpenRarApp {
                         ui.image(egui::load::SizedTexture::new(tex.id(), Vec2::new(48.0, 48.0)));
                     }
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("OpenRAR v0.3.0").size(16.0).strong().color(p.text));
-                        ui.label(RichText::new("Minimal Windows 11 Fluent archive manager").size(11.5).color(p.muted));
+                        ui.label(RichText::new(format!("OpenRAR v{APP_VERSION}")).size(16.0).strong().color(p.text));
+                        ui.label(RichText::new("Fast, open-source Fluent archive manager").size(11.5).color(p.muted));
                     });
                 });
                 ui.label(
