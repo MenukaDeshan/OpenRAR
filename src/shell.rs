@@ -259,48 +259,78 @@ pub fn install_context_menu_for_dir(install_dir: &Path) -> Result<ShellInstallRe
             format!("{exe_str},0")
         };
 
-        // 1. Classic HKCU context menu (works on Windows 10 & Windows 11 with zero admin rights)
-        for root in [
-            r"HKCU\Software\Classes\*\shell\OpenRAR",
-            r"HKCU\Software\Classes\Directory\shell\OpenRAR",
-        ] {
-            reg_add(root, Some("MUIVerb"), "OpenRAR")?;
-            reg_add(root, Some("Icon"), &icon_val)?;
-            reg_add(root, Some("SubCommands"), "")?;
-
-            let items = [
-                ("01_AddArchive", "Add to archive...", format!("\"{exe_str}\" --add \"%1\"")),
-                ("02_QuickZip", "Add to ZIP here", format!("\"{exe_str}\" --quick-zip \"%1\"")),
-                ("03_Quick7z", "Add to 7Z here", format!("\"{exe_str}\" --quick-7z \"%1\"")),
-            ];
-            for (sub, label, cmd) in items {
-                let k = format!(r"{root}\shell\{sub}");
-                reg_add(&k, Some("MUIVerb"), label)?;
-                reg_add(&k, Some("Icon"), &icon_val)?;
-                reg_add(&format!(r"{k}\command"), None, &cmd)?;
-            }
+        // Clean up any legacy/duplicate keys first so only one OpenRAR menu appears
+        reg_delete(r"HKCU\Software\Classes\*\shell\OpenRAR");
+        reg_delete(r"HKCU\Software\Classes\Directory\shell\OpenRAR");
+        for ext in ARCHIVE_EXTS {
+            reg_delete(&format!(
+                r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract"
+            ));
+            reg_delete(&format!(
+                r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR"
+            ));
         }
 
+        let non_archive_filter = r#"NOT System.FileExtension:=".rar" AND NOT System.FileExtension:=".zip" AND NOT System.FileExtension:=".7z" AND NOT System.FileExtension:=".tar" AND NOT System.FileExtension:=".tgz" AND NOT System.FileExtension:=".gz""#;
+
+        // 1. Non-archive files: single OpenRAR dropdown
+        let file_root = r"HKCU\Software\Classes\*\shell\OpenRAR";
+        reg_add(file_root, Some("MUIVerb"), "OpenRAR")?;
+        reg_add(file_root, Some("Icon"), &icon_val)?;
+        reg_add(file_root, Some("SubCommands"), "")?;
+        reg_add(file_root, Some("AppliesTo"), non_archive_filter)?;
+        for (sub, label, cmd) in [
+            ("01_add_archive", "Add to archive...", format!("\"{exe_str}\" --add \"%1\"")),
+            ("02_quick_zip", "Add to ZIP here", format!("\"{exe_str}\" --quick-zip \"%1\"")),
+            ("03_quick_7z", "Add to 7Z here", format!("\"{exe_str}\" --quick-7z \"%1\"")),
+        ] {
+            let k = format!(r"{file_root}\shell\{sub}");
+            reg_add(&k, Some("MUIVerb"), label)?;
+            reg_add(&k, Some("Icon"), &icon_val)?;
+            reg_add(&format!(r"{k}\command"), None, &cmd)?;
+        }
+
+        // 2. Folders: single OpenRAR dropdown
+        let dir_root = r"HKCU\Software\Classes\Directory\shell\OpenRAR";
+        reg_add(dir_root, Some("MUIVerb"), "OpenRAR")?;
+        reg_add(dir_root, Some("Icon"), &icon_val)?;
+        reg_add(dir_root, Some("SubCommands"), "")?;
+        for (sub, label, cmd) in [
+            ("01_add_archive", "Add to archive...", format!("\"{exe_str}\" --add \"%1\"")),
+            ("02_quick_zip", "Add to ZIP here", format!("\"{exe_str}\" --quick-zip \"%1\"")),
+            ("03_quick_7z", "Add to 7Z here", format!("\"{exe_str}\" --quick-7z \"%1\"")),
+            ("04_open", "Open folder in OpenRAR", format!("\"{exe_str}\" \"%1\"")),
+        ] {
+            let k = format!(r"{dir_root}\shell\{sub}");
+            reg_add(&k, Some("MUIVerb"), label)?;
+            reg_add(&k, Some("Icon"), &icon_val)?;
+            reg_add(&format!(r"{k}\command"), None, &cmd)?;
+        }
+
+        // 3. Archive files: ONE combined OpenRAR dropdown (Extract + Open + Test + Add)
         for ext in ARCHIVE_EXTS {
-            let root = format!(r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract");
-            reg_add(&root, Some("MUIVerb"), "OpenRAR Archive")?;
+            let root = format!(r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR");
+            reg_add(&root, Some("MUIVerb"), "OpenRAR")?;
             reg_add(&root, Some("Icon"), &icon_val)?;
             reg_add(&root, Some("SubCommands"), "")?;
 
-            let items = [
-                ("01_Open", "Open with OpenRAR", format!("\"{exe_str}\" \"%1\"")),
-                ("02_ExtractHere", "Extract Here", format!("\"{exe_str}\" --extract-here \"%1\"")),
-                ("03_ExtractFolder", "Extract to Subfolder", format!("\"{exe_str}\" --extract-folder \"%1\"")),
-                ("04_ExtractDialog", "Extract files...", format!("\"{exe_str}\" --extract-dialog \"%1\"")),
-                ("05_Test", "Test archive", format!("\"{exe_str}\" --test \"%1\"")),
-            ];
-            for (sub, label, cmd) in items {
+            for (sub, label, cmd) in [
+                ("01_open", "Open with OpenRAR", format!("\"{exe_str}\" \"%1\"")),
+                ("02_extract_here", "Extract Here", format!("\"{exe_str}\" --extract-here \"%1\"")),
+                ("03_extract_folder", "Extract to subfolder", format!("\"{exe_str}\" --extract-folder \"%1\"")),
+                ("04_extract_to", "Extract files...", format!("\"{exe_str}\" --extract-dialog \"%1\"")),
+                ("05_test", "Test archive", format!("\"{exe_str}\" --test \"%1\"")),
+                ("06_add_archive", "Add to archive...", format!("\"{exe_str}\" --add \"%1\"")),
+                ("07_quick_zip", "Add to ZIP here", format!("\"{exe_str}\" --quick-zip \"%1\"")),
+                ("08_quick_7z", "Add to 7Z here", format!("\"{exe_str}\" --quick-7z \"%1\"")),
+            ] {
                 let k = format!(r"{root}\shell\{sub}");
                 reg_add(&k, Some("MUIVerb"), label)?;
                 reg_add(&k, Some("Icon"), &icon_val)?;
                 reg_add(&format!(r"{k}\command"), None, &cmd)?;
             }
         }
+        let _ = hidden_cmd("ie4uinit.exe").arg("-show").output();
 
         let (win11_ok, win11_note) = register_win11_sparse_package(install_dir);
 
@@ -427,6 +457,9 @@ pub fn uninstall_context_menu() {
         for ext in ARCHIVE_EXTS {
             reg_delete(&format!(
                 r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract"
+            ));
+            reg_delete(&format!(
+                r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR"
             ));
         }
         let _ = hidden_cmd("powershell")

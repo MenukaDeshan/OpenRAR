@@ -647,6 +647,9 @@ fn run_uninstall(dir: &Path, emit: &dyn Fn(f32, &str)) -> Result<Vec<String>, St
         reg_delete(&format!(
             r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract"
         ));
+        reg_delete(&format!(
+            r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR"
+        ));
     }
     let _ = hidden_cmd("powershell")
         .args([
@@ -711,42 +714,88 @@ fn reg_delete(key: &str) {
     let _ = hidden_cmd("reg").args(["delete", key, "/f"]).output();
 }
 
+const NON_ARCHIVE_APPLIES_TO: &str = r#"NOT System.FileExtension:=".rar" AND NOT System.FileExtension:=".zip" AND NOT System.FileExtension:=".7z" AND NOT System.FileExtension:=".tar" AND NOT System.FileExtension:=".tgz" AND NOT System.FileExtension:=".gz""#;
+
+fn refresh_shell_icons() {
+    let _ = hidden_cmd("ie4uinit.exe").arg("-show").output();
+    let _ = hidden_cmd("powershell")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            "Add-Type -Namespace Win32 -Name Shell -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"shell32.dll\")] public static extern void SHChangeNotify(int wEventId, uint uFlags, System.IntPtr dwItem1, System.IntPtr dwItem2);'; [Win32.Shell]::SHChangeNotify(0x08000000, 0, [System.IntPtr]::Zero, [System.IntPtr]::Zero)",
+        ])
+        .output();
+}
+
 fn install_hkcu_context_menu(dir: &Path) -> Result<(), String> {
     let exe = dir.join("openrar.exe").display().to_string();
     let ico = dir.join("openrar.ico").display().to_string();
 
-    for scope in [
-        r"HKCU\Software\Classes\*\shell\OpenRAR",
-        r"HKCU\Software\Classes\Directory\shell\OpenRAR",
-    ] {
-        reg_add(scope, Some("MUIVerb"), "OpenRAR")?;
-        reg_add(scope, Some("Icon"), &ico)?;
-        reg_add(scope, Some("SubCommands"), "")?;
-
-        for (sub, label, args) in [
-            ("01_add_archive", "Add to archive...", "--add \"%1\""),
-            ("02_quick_zip", "Add to \".zip\"", "--quick-zip \"%1\""),
-            ("03_quick_7z", "Add to \".7z\"", "--quick-7z \"%1\""),
-            ("04_open", "Open with OpenRAR", "\"%1\""),
-        ] {
-            let k = format!(r"{scope}\shell\{sub}");
-            reg_add(&k, Some("MUIVerb"), label)?;
-            reg_add(&k, Some("Icon"), &ico)?;
-            reg_add(&format!(r"{k}\command"), None, &format!("\"{exe}\" {args}"))?;
-        }
+    // Remove legacy/duplicate dropdown keys first so only one OpenRAR menu ever appears.
+    reg_delete(r"HKCU\Software\Classes\*\shell\OpenRAR");
+    reg_delete(r"HKCU\Software\Classes\Directory\shell\OpenRAR");
+    for ext in ARCHIVE_EXTS {
+        reg_delete(&format!(
+            r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract"
+        ));
+        reg_delete(&format!(
+            r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR"
+        ));
     }
 
+    // 1. Non-archive files: single OpenRAR dropdown (excluded on archive extensions via AppliesTo)
+    let file_scope = r"HKCU\Software\Classes\*\shell\OpenRAR";
+    reg_add(file_scope, Some("MUIVerb"), "OpenRAR")?;
+    reg_add(file_scope, Some("Icon"), &ico)?;
+    reg_add(file_scope, Some("SubCommands"), "")?;
+    reg_add(file_scope, Some("AppliesTo"), NON_ARCHIVE_APPLIES_TO)?;
+    for (sub, label, args) in [
+        ("01_add_archive", "Add to archive...", "--add \"%1\""),
+        ("02_quick_zip", "Add to ZIP here", "--quick-zip \"%1\""),
+        ("03_quick_7z", "Add to 7Z here", "--quick-7z \"%1\""),
+    ] {
+        let k = format!(r"{file_scope}\shell\{sub}");
+        reg_add(&k, Some("MUIVerb"), label)?;
+        reg_add(&k, Some("Icon"), &ico)?;
+        reg_add(&format!(r"{k}\command"), None, &format!("\"{exe}\" {args}"))?;
+    }
+
+    // 2. Folders: single OpenRAR dropdown
+    let dir_scope = r"HKCU\Software\Classes\Directory\shell\OpenRAR";
+    reg_add(dir_scope, Some("MUIVerb"), "OpenRAR")?;
+    reg_add(dir_scope, Some("Icon"), &ico)?;
+    reg_add(dir_scope, Some("SubCommands"), "")?;
+    for (sub, label, args) in [
+        ("01_add_archive", "Add to archive...", "--add \"%1\""),
+        ("02_quick_zip", "Add to ZIP here", "--quick-zip \"%1\""),
+        ("03_quick_7z", "Add to 7Z here", "--quick-7z \"%1\""),
+        ("04_open", "Open folder in OpenRAR", "\"%1\""),
+    ] {
+        let k = format!(r"{dir_scope}\shell\{sub}");
+        reg_add(&k, Some("MUIVerb"), label)?;
+        reg_add(&k, Some("Icon"), &ico)?;
+        reg_add(&format!(r"{k}\command"), None, &format!("\"{exe}\" {args}"))?;
+    }
+
+    // 3. Archive files: ONE combined OpenRAR dropdown (Extract + Open + Test + Add)
     for ext in ARCHIVE_EXTS {
-        let base = format!(r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR_Extract");
-        reg_add(&base, Some("MUIVerb"), "OpenRAR Extract")?;
+        let base = format!(r"HKCU\Software\Classes\SystemFileAssociations\{ext}\shell\OpenRAR");
+        reg_add(&base, Some("MUIVerb"), "OpenRAR")?;
         reg_add(&base, Some("Icon"), &ico)?;
         reg_add(&base, Some("SubCommands"), "")?;
 
         for (sub, label, args) in [
             ("01_open", "Open with OpenRAR", "\"%1\""),
-            ("02_extract_to", "Extract files...", "--extract-dialog \"%1\""),
-            ("03_extract_here", "Extract Here", "--extract-here \"%1\""),
-            ("04_extract_folder", "Extract to subfolder", "--extract-folder \"%1\""),
+            ("02_extract_here", "Extract Here", "--extract-here \"%1\""),
+            ("03_extract_folder", "Extract to subfolder", "--extract-folder \"%1\""),
+            ("04_extract_to", "Extract files...", "--extract-dialog \"%1\""),
+            ("05_test", "Test archive", "--test \"%1\""),
+            ("06_add_archive", "Add to archive...", "--add \"%1\""),
+            ("07_quick_zip", "Add to ZIP here", "--quick-zip \"%1\""),
+            ("08_quick_7z", "Add to 7Z here", "--quick-7z \"%1\""),
         ] {
             let k = format!(r"{base}\shell\{sub}");
             reg_add(&k, Some("MUIVerb"), label)?;
@@ -754,6 +803,8 @@ fn install_hkcu_context_menu(dir: &Path) -> Result<(), String> {
             reg_add(&format!(r"{k}\command"), None, &format!("\"{exe}\" {args}"))?;
         }
     }
+
+    refresh_shell_icons();
     Ok(())
 }
 

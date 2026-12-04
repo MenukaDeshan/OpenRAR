@@ -14,47 +14,75 @@ function Set-RegVal($key, $name, $val) {
     }
 }
 
+$exts = @(".rar", ".zip", ".7z", ".tar", ".tgz", ".gz")
 $iconVal = if (Test-Path $ico) { $ico } else { $exe }
 
-foreach ($scope in @("HKCU\Software\Classes\*\shell\OpenRAR", "HKCU\Software\Classes\Directory\shell\OpenRAR")) {
-    Set-RegVal $scope "MUIVerb" "OpenRAR"
-    Set-RegVal $scope "Icon" $iconVal
-    Set-RegVal $scope "SubCommands" ""
+# Clean up any legacy/duplicate OpenRAR dropdown keys first
+$prevPref = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& reg delete "HKCU\Software\Classes\*\shell\OpenRAR" /f 2>$null | Out-Null
+& reg delete "HKCU\Software\Classes\Directory\shell\OpenRAR" /f 2>$null | Out-Null
+foreach ($ext in $exts) {
+    & reg delete "HKCU\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR_Extract" /f 2>$null | Out-Null
+    & reg delete "HKCU\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR" /f 2>$null | Out-Null
+}
+$ErrorActionPreference = $prevPref
 
-    Set-RegVal "$scope\shell\01_add_archive" "MUIVerb" "Add to archive..."
-    Set-RegVal "$scope\shell\01_add_archive" "Icon" $iconVal
-    Set-RegVal "$scope\shell\01_add_archive\command" $null "`"$exe`" --add `"%1`""
+$nonArchiveFilter = 'NOT System.FileExtension:=".rar" AND NOT System.FileExtension:=".zip" AND NOT System.FileExtension:=".7z" AND NOT System.FileExtension:=".tar" AND NOT System.FileExtension:=".tgz" AND NOT System.FileExtension:=".gz"'
 
-    Set-RegVal "$scope\shell\02_quick_zip" "MUIVerb" "Add to `".zip`""
-    Set-RegVal "$scope\shell\02_quick_zip" "Icon" $iconVal
-    Set-RegVal "$scope\shell\02_quick_zip\command" $null "`"$exe`" --quick-zip `"%1`""
-
-    Set-RegVal "$scope\shell\03_open" "MUIVerb" "Open with OpenRAR"
-    Set-RegVal "$scope\shell\03_open" "Icon" $iconVal
-    Set-RegVal "$scope\shell\03_open\command" $null "`"$exe`" `"%1`""
+# 1. Non-archive files: single OpenRAR dropdown
+$fileScope = "HKCU\Software\Classes\*\shell\OpenRAR"
+Set-RegVal $fileScope "MUIVerb" "OpenRAR"
+Set-RegVal $fileScope "Icon" $iconVal
+Set-RegVal $fileScope "SubCommands" ""
+Set-RegVal $fileScope "AppliesTo" $nonArchiveFilter
+foreach ($item in @(
+    @("01_add_archive", "Add to archive...", "`"$exe`" --add `"%1`""),
+    @("02_quick_zip", "Add to ZIP here", "`"$exe`" --quick-zip `"%1`""),
+    @("03_quick_7z", "Add to 7Z here", "`"$exe`" --quick-7z `"%1`"")
+)) {
+    Set-RegVal "$fileScope\shell\$($item[0])" "MUIVerb" $item[1]
+    Set-RegVal "$fileScope\shell\$($item[0])" "Icon" $iconVal
+    Set-RegVal "$fileScope\shell\$($item[0])\command" $null $item[2]
 }
 
-foreach ($ext in @(".rar", ".zip", ".7z", ".tar", ".tgz", ".gz")) {
-    $base = "HKCU\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR_Extract"
-    Set-RegVal $base "MUIVerb" "OpenRAR Extract"
+# 2. Folders: single OpenRAR dropdown
+$dirScope = "HKCU\Software\Classes\Directory\shell\OpenRAR"
+Set-RegVal $dirScope "MUIVerb" "OpenRAR"
+Set-RegVal $dirScope "Icon" $iconVal
+Set-RegVal $dirScope "SubCommands" ""
+foreach ($item in @(
+    @("01_add_archive", "Add to archive...", "`"$exe`" --add `"%1`""),
+    @("02_quick_zip", "Add to ZIP here", "`"$exe`" --quick-zip `"%1`""),
+    @("03_quick_7z", "Add to 7Z here", "`"$exe`" --quick-7z `"%1`""),
+    @("04_open", "Open folder in OpenRAR", "`"$exe`" `"%1`"")
+)) {
+    Set-RegVal "$dirScope\shell\$($item[0])" "MUIVerb" $item[1]
+    Set-RegVal "$dirScope\shell\$($item[0])" "Icon" $iconVal
+    Set-RegVal "$dirScope\shell\$($item[0])\command" $null $item[2]
+}
+
+# 3. Archive files: ONE combined OpenRAR dropdown (Extract + Open + Test + Add)
+foreach ($ext in $exts) {
+    $base = "HKCU\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR"
+    Set-RegVal $base "MUIVerb" "OpenRAR"
     Set-RegVal $base "Icon" $iconVal
     Set-RegVal $base "SubCommands" ""
-
-    Set-RegVal "$base\shell\01_open" "MUIVerb" "Open with OpenRAR"
-    Set-RegVal "$base\shell\01_open" "Icon" $iconVal
-    Set-RegVal "$base\shell\01_open\command" $null "`"$exe`" `"%1`""
-
-    Set-RegVal "$base\shell\02_extract_to" "MUIVerb" "Extract files..."
-    Set-RegVal "$base\shell\02_extract_to" "Icon" $iconVal
-    Set-RegVal "$base\shell\02_extract_to\command" $null "`"$exe`" --extract-dialog `"%1`""
-
-    Set-RegVal "$base\shell\03_extract_here" "MUIVerb" "Extract Here"
-    Set-RegVal "$base\shell\03_extract_here" "Icon" $iconVal
-    Set-RegVal "$base\shell\03_extract_here\command" $null "`"$exe`" --extract-here `"%1`""
-
-    Set-RegVal "$base\shell\04_extract_folder" "MUIVerb" "Extract to subfolder"
-    Set-RegVal "$base\shell\04_extract_folder" "Icon" $iconVal
-    Set-RegVal "$base\shell\04_extract_folder\command" $null "`"$exe`" --extract-folder `"%1`""
+    foreach ($item in @(
+        @("01_open", "Open with OpenRAR", "`"$exe`" `"%1`""),
+        @("02_extract_here", "Extract Here", "`"$exe`" --extract-here `"%1`""),
+        @("03_extract_folder", "Extract to subfolder", "`"$exe`" --extract-folder `"%1`""),
+        @("04_extract_to", "Extract files...", "`"$exe`" --extract-dialog `"%1`""),
+        @("05_test", "Test archive", "`"$exe`" --test `"%1`""),
+        @("06_add_archive", "Add to archive...", "`"$exe`" --add `"%1`""),
+        @("07_quick_zip", "Add to ZIP here", "`"$exe`" --quick-zip `"%1`""),
+        @("08_quick_7z", "Add to 7Z here", "`"$exe`" --quick-7z `"%1`"")
+    )) {
+        Set-RegVal "$base\shell\$($item[0])" "MUIVerb" $item[1]
+        Set-RegVal "$base\shell\$($item[0])" "Icon" $iconVal
+        Set-RegVal "$base\shell\$($item[0])\command" $null $item[2]
+    }
 }
 
-Write-Host "Installed OpenRAR Windows Explorer context menu for current user."
+& ie4uinit.exe -show 2>$null | Out-Null
+Write-Host "Installed unified OpenRAR Windows Explorer context menu for current user."
