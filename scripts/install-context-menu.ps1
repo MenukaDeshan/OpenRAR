@@ -7,10 +7,18 @@ $exe = (Resolve-Path $ExePath).Path
 $ico = Join-Path (Split-Path $exe -Parent) "openrar.ico"
 
 function Set-RegVal($key, $name, $val) {
-    if ($null -eq $name) {
-        & reg add $key /ve /t REG_SZ /d $val /f | Out-Null
-    } else {
-        & reg add $key /v $name /t REG_SZ /d $val /f | Out-Null
+    $psKey = "Registry::$key"
+    if (-not (Test-Path -LiteralPath $psKey)) {
+        New-Item -Path $psKey -Force | Out-Null
+    }
+    $prop = if ($null -eq $name) { "(Default)" } else { $name }
+    Set-ItemProperty -LiteralPath $psKey -Name $prop -Value $val -Type String
+}
+
+function Remove-RegKey($key) {
+    $psKey = "Registry::$key"
+    if (Test-Path -LiteralPath $psKey) {
+        Remove-Item -LiteralPath $psKey -Recurse -Force
     }
 }
 
@@ -18,20 +26,17 @@ $exts = @(".rar", ".zip", ".7z", ".tar", ".tgz", ".gz")
 $iconVal = if (Test-Path $ico) { $ico } else { $exe }
 
 # Clean up any legacy/duplicate OpenRAR dropdown keys first
-$prevPref = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-& reg delete "HKCU\Software\Classes\*\shell\OpenRAR" /f 2>$null | Out-Null
-& reg delete "HKCU\Software\Classes\Directory\shell\OpenRAR" /f 2>$null | Out-Null
+Remove-RegKey "HKEY_CURRENT_USER\Software\Classes\*\shell\OpenRAR"
+Remove-RegKey "HKEY_CURRENT_USER\Software\Classes\Directory\shell\OpenRAR"
 foreach ($ext in $exts) {
-    & reg delete "HKCU\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR_Extract" /f 2>$null | Out-Null
-    & reg delete "HKCU\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR" /f 2>$null | Out-Null
+    Remove-RegKey "HKEY_CURRENT_USER\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR_Extract"
+    Remove-RegKey "HKEY_CURRENT_USER\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR"
 }
-$ErrorActionPreference = $prevPref
 
 $nonArchiveFilter = 'NOT System.FileExtension:=".rar" AND NOT System.FileExtension:=".zip" AND NOT System.FileExtension:=".7z" AND NOT System.FileExtension:=".tar" AND NOT System.FileExtension:=".tgz" AND NOT System.FileExtension:=".gz"'
 
 # 1. Non-archive files: single OpenRAR dropdown
-$fileScope = "HKCU\Software\Classes\*\shell\OpenRAR"
+$fileScope = "HKEY_CURRENT_USER\Software\Classes\*\shell\OpenRAR"
 Set-RegVal $fileScope "MUIVerb" "OpenRAR"
 Set-RegVal $fileScope "Icon" $iconVal
 Set-RegVal $fileScope "SubCommands" ""
@@ -47,7 +52,7 @@ foreach ($item in @(
 }
 
 # 2. Folders: single OpenRAR dropdown
-$dirScope = "HKCU\Software\Classes\Directory\shell\OpenRAR"
+$dirScope = "HKEY_CURRENT_USER\Software\Classes\Directory\shell\OpenRAR"
 Set-RegVal $dirScope "MUIVerb" "OpenRAR"
 Set-RegVal $dirScope "Icon" $iconVal
 Set-RegVal $dirScope "SubCommands" ""
@@ -64,7 +69,7 @@ foreach ($item in @(
 
 # 3. Archive files: ONE combined OpenRAR dropdown (Extract + Open + Test + Add)
 foreach ($ext in $exts) {
-    $base = "HKCU\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR"
+    $base = "HKEY_CURRENT_USER\Software\Classes\SystemFileAssociations\$ext\shell\OpenRAR"
     Set-RegVal $base "MUIVerb" "OpenRAR"
     Set-RegVal $base "Icon" $iconVal
     Set-RegVal $base "SubCommands" ""
